@@ -4,14 +4,14 @@ An Android research and practice assistant for analyzing user-authorized, visibl
 
 ## Current status
 
-Milestone 0 foundation and Milestone 1 application shell are scaffolded. The validated observation model, deterministic descriptive-statistics engine, Crash/Spin historical-analysis modules, and Room-backed local history are implemented. Crash/Spin analysis summarizes recorded values only; it does not predict outcomes. The app now includes a one-shot Android MediaProjection consent flow, a media-projection foreground service, on-device ML Kit text recognition, and reviewable Crash/Spin OCR candidates. The capture path is code-complete but still requires a successful CI build and real-device verification before it can be considered validated.
+Milestone 0 foundation and Milestone 1 application shell are scaffolded. The validated observation model, deterministic descriptive-statistics engine, Crash/Spin historical-analysis modules, and Room-backed local history are implemented. Crash/Spin analysis summarizes recorded values only; it does not predict outcomes. The app now includes a one-shot Android MediaProjection consent flow, a media-projection foreground service, on-device ML Kit text recognition, and reviewable Crash/Spin OCR candidates. The capture/OCR path compiles and its unit tests pass in GitHub Actions CI (run #49). It is not yet validated on a physical Android device; permission, capture timing, rotation, and OEM lifecycle behavior remain release blockers.
 
 ## Principles
 
 - Offline-first core.
 - Android system consent is required before each one-shot screen capture.
 - A single captured frame is processed on-device and is not saved or uploaded by this feature.
-- OCR candidates are suggestions; the user must review and save observations manually.
+- OCR candidates are suggestions; the user must review and save observations manually. Saved entries retain whether their source was manual entry or screen OCR.
 - No automatic betting, spinning or cash-out.
 - No claims of guaranteed outcomes or hidden RNG discovery.
 - Uncertain recognition must be reviewable.
@@ -28,11 +28,7 @@ Open this folder in Android Studio and allow Gradle sync. Then run:
 ./gradlew :app:assembleDebug
 ```
 
-The Gradle wrapper is not included in this initial scaffold. Generate it from Android Studio or with a locally installed Gradle 8.11.1:
-
-```bash
-gradle wrapper --gradle-version 8.11.1
-```
+This repository currently uses Gradle 8.11.1 in GitHub Actions. A checked-in Gradle Wrapper is still pending; use Android Studio's Gradle tooling or install Gradle 8.11.1 until the wrapper is added.
 
 ## Package
 
