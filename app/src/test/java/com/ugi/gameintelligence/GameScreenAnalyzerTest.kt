@@ -75,7 +75,7 @@ class GameScreenAnalyzerTest {
         assertEquals(300, found[1].left)
         assertEquals(900, found[1].top)
         assertTrue(found[1].contextHints.contains("winning"))
-        assertTrue(found[2].contextHints.contains("not:id"))
+        assertTrue(found[2].contextHints.contains("not:round id"))
     }
 
     @Test
