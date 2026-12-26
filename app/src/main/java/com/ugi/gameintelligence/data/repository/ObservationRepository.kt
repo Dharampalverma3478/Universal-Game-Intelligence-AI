@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.map
 
 interface ObservationRepository {
     suspend fun add(observation: GameObservation): Long
+    suspend fun addAll(observations: List<GameObservation>): List<Long>
     fun observeAll(): Flow<List<GameObservation>>
     fun observeByGameType(gameType: GameType): Flow<List<GameObservation>>
     suspend fun delete(id: Long)
@@ -21,6 +22,9 @@ class RoomObservationRepository(
 ) : ObservationRepository {
     override suspend fun add(observation: GameObservation): Long =
         dao.insert(observation.toEntity())
+
+    override suspend fun addAll(observations: List<GameObservation>): List<Long> =
+        dao.insertAll(observations.map(GameObservation::toEntity))
 
     override fun observeAll(): Flow<List<GameObservation>> =
         dao.observeAll().map { entities -> entities.map(ObservationEntity::toDomain) }
