@@ -225,10 +225,21 @@ private fun UgiApp(
                 Text("Record and review your own historical observations.")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GameType.values().forEach { game ->
+                        val selectGame = {
+                            selectedGame = game
+                            // Never leave OCR suggestions from one game mode visible in another.
+                            ocrCandidates = emptyList()
+                            recognizedText = ""
+                            captureMessage = null
+                            if (valueSource == ObservationSource.SCREEN_OCR) {
+                                valueText = ""
+                                valueSource = ObservationSource.MANUAL
+                            }
+                        }
                         if (selectedGame == game) {
-                            Button(onClick = { selectedGame = game }) { Text(game.name) }
+                            Button(onClick = selectGame, enabled = !isCapturing) { Text(game.name) }
                         } else {
-                            TextButton(onClick = { selectedGame = game }) { Text(game.name) }
+                            TextButton(onClick = selectGame, enabled = !isCapturing) { Text(game.name) }
                         }
                     }
                 }
