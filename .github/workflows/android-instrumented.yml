@@ -17,7 +17,7 @@ concurrency:
 jobs:
   instrumented:
     name: Room and Compose tests on emulator
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
       - name: Checkout repository
