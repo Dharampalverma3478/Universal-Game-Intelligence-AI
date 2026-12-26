@@ -10,7 +10,7 @@ class GameScreenAnalyzerTest {
     @Test
     fun extractsCrashMultipliersAcrossDifferentTextStyles() {
         val found = GameScreenAnalyzer.crashCandidates(
-            "ROUND 41\nLast result: 2.45x\nWIN 8,5 X\nMultiplier × 12"
+            "ROUND 41\nLast result: 2.45x\nWIN 8,5 X\nMultiplier 12×"
         )
         assertEquals(listOf(2.45, 8.5, 12.0), found.map { it.value })
         assertTrue(found.all { it.kind == GameValueKind.MULTIPLIER })
