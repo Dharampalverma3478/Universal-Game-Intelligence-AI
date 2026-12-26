@@ -4,7 +4,7 @@ An Android research and practice assistant for analyzing user-authorized, visibl
 
 ## Current status
 
-Milestone 0 foundation and Milestone 1 application shell are scaffolded. The validated observation model, deterministic descriptive-statistics engine, initial Crash/Spin historical-analysis modules, and a Room-backed observation persistence layer are now present. Crash/Spin analysis summarizes recorded values only; it does not predict outcomes. Screen capture, OCR, game-specific screen parsers, simulations, AI providers, and end-to-end UI wiring are **not implemented yet**.
+Milestone 0 foundation and Milestone 1 application shell are scaffolded. The validated observation model, deterministic descriptive-statistics engine, initial Crash/Spin historical-analysis modules, and a Room-backed observation persistence layer are now present. Crash/Spin analysis summarizes recorded values only; it does not predict outcomes. Manual observation entry and live local-history display are now wired to the Room database in the starter UI. Screen capture, OCR, game-specific screen parsers, simulations, AI providers, and device-level verification are **not implemented yet**.
 
 ## Principles
 
