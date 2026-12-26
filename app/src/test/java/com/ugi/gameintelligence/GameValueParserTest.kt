@@ -17,6 +17,11 @@ class GameValueParserTest {
     }
 
     @Test
+    fun ignoresNegativeCrashMultipliers() {
+        assertEquals(emptyList<Double>(), GameValueParser.crashCandidates("-2.5x"))
+    }
+
+    @Test
     fun parsesSpinNumericTokens() {
         assertEquals(listOf(7.0, 18.5, 0.0), GameValueParser.spinCandidates("Result 7; next 18.5; last 0"))
     }
