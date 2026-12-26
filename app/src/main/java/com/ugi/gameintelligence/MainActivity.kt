@@ -55,6 +55,7 @@ import com.ugi.gameintelligence.data.repository.RoomObservationRepository
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.Reader
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -163,7 +164,7 @@ private fun UgiApp(
             scope.launch {
                 runCatching {
                     val restored = withContext(Dispatchers.IO) {
-                        val csv = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                        val csv = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use {\n                            it.readTextBounded(ObservationCsvBackupCodec.MAX_BACKUP_CHARS)\n                        }
                             ?: error("Could not read the selected backup file.")
                         ObservationCsvBackupCodec.decode(csv)
                     }
@@ -452,4 +453,19 @@ private fun UgiApp(
             )
         }
     }
+}
+
+
+private fun Reader.readTextBounded(maxChars: Int): String {
+    require(maxChars >= 0) { "Maximum character count must not be negative." }
+    val result = StringBuilder(minOf(maxChars, 8_192))
+    val buffer = CharArray(minOf(8_192, maxChars + 1))
+    while (result.length <= maxChars) {
+        val remaining = maxChars + 1 - result.length
+        val count = read(buffer, 0, minOf(buffer.size, remaining))
+        if (count < 0) break
+        result.append(buffer, 0, count)
+    }
+    require(result.length <= maxChars) { "Backup file is too large." }
+    return result.toString()
 }
