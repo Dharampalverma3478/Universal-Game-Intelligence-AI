@@ -1,8 +1,13 @@
 package com.ugi.gameintelligence
 
+import android.app.Activity
+import android.content.Intent
+import android.media.projection.MediaProjectionManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,6 +33,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.ugi.gameintelligence.capture.ScreenCaptureService
+import com.ugi.gameintelligence.ocr.GameValueParser
 import com.ugi.gameintelligence.core.domain.GameObservation
 import com.ugi.gameintelligence.core.domain.GameType
 import com.ugi.gameintelligence.core.domain.ObservationSource
@@ -41,20 +48,70 @@ import java.util.Date
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+    private var pendingCaptureCallback: ((String?, String?) -> Unit)? = null
+
+    private val screenCaptureLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val consentData = result.data
+        if (result.resultCode != Activity.RESULT_OK || consentData == null) {
+            val callback = pendingCaptureCallback
+            pendingCaptureCallback = null
+            callback?.invoke(null, "Screen capture permission was not granted.")
+        } else {
+            ScreenCaptureService.resultCallback = { text, error ->
+                runOnUiThread {
+                    val callback = pendingCaptureCallback
+                    pendingCaptureCallback = null
+                    callback?.invoke(text, error)
+                }
+            }
+            val serviceIntent = Intent(this, ScreenCaptureService::class.java).apply {
+                putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, result.resultCode)
+                putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, consentData)
+            }
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(serviceIntent)
+                } else {
+                    startService(serviceIntent)
+                }
+            } catch (error: Exception) {
+                val callback = pendingCaptureCallback
+                pendingCaptureCallback = null
+                ScreenCaptureService.resultCallback = null
+                callback?.invoke(null, error.message ?: "Could not start screen analysis.")
+            }
+        }
+    }
+
+    private fun requestScreenCapture(callback: (String?, String?) -> Unit) {
+        pendingCaptureCallback = callback
+        val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        screenCaptureLauncher.launch(manager.createScreenCaptureIntent())
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val dao = UgiDatabaseProvider.get(applicationContext).observationDao()
         val repository = RoomObservationRepository(dao)
-        setContent { UgiApp(repository) }
+        setContent { UgiApp(repository, ::requestScreenCapture) }
     }
 }
 
 @Composable
-private fun UgiApp(repository: RoomObservationRepository) {
+private fun UgiApp(
+    repository: RoomObservationRepository,
+    onRequestCapture: ((String?, String?) -> Unit) -> Unit
+) {
     var selectedGame by remember { mutableStateOf(GameType.CRASH) }
     var valueText by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
     var pendingDelete by remember { mutableStateOf<GameObservation?>(null) }
+    var isCapturing by remember { mutableStateOf(false) }
+    var captureMessage by remember { mutableStateOf<String?>(null) }
+    var recognizedText by remember { mutableStateOf("") }
+    var ocrCandidates by remember { mutableStateOf<List<Double>>(emptyList()) }
     val scope = rememberCoroutineScope()
     val observations by repository.observeAll().collectAsState(initial = emptyList())
     val parsedValue = valueText.toDoubleOrNull()
@@ -89,6 +146,56 @@ private fun UgiApp(repository: RoomObservationRepository) {
                     label = { Text(if (selectedGame == GameType.CRASH) "Crash multiplier" else "Spin result (number)") },
                     singleLine = true
                 )
+                Button(
+                    onClick = {
+                        isCapturing = true
+                        captureMessage = "Waiting for Android screen-capture permission."
+                        onRequestCapture { text, error ->
+                            isCapturing = false
+                            if (error != null) {
+                                captureMessage = error
+                                recognizedText = ""
+                                ocrCandidates = emptyList()
+                            } else {
+                                recognizedText = text.orEmpty()
+                                ocrCandidates = if (selectedGame == GameType.CRASH) {
+                                    GameValueParser.crashCandidates(recognizedText)
+                                } else {
+                                    GameValueParser.spinCandidates(recognizedText)
+                                }
+                                if (ocrCandidates.size == 1) {
+                                    valueText = ocrCandidates.first().toString()
+                                }
+                                captureMessage = if (ocrCandidates.isEmpty()) {
+                                    "No matching number found. You can enter the value manually."
+                                } else {
+                                    "Found ${ocrCandidates.size} candidate(s). Review and select the correct value."
+                                }
+                            }
+                        }
+                    },
+                    enabled = !isCapturing,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (isCapturing) "Reading screen…" else "Capture screen once & read text")
+                }
+                Text(
+                    "Android will ask for permission. Only one frame is captured; it is not recorded or uploaded.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                captureMessage?.let { Text(it, color = MaterialTheme.colorScheme.secondary) }
+                if (ocrCandidates.isNotEmpty()) {
+                    Text("OCR candidates — tap the correct result to review:")
+                    ocrCandidates.take(8).forEach { candidate ->
+                        TextButton(onClick = { valueText = candidate.toString(); message = "Review the value, then save it manually." }) {
+                            Text("Use $candidate")
+                        }
+                    }
+                }
+                if (recognizedText.isNotBlank()) {
+                    Text("Recognized screen text", style = MaterialTheme.typography.titleSmall)
+                    Text(recognizedText.take(500), style = MaterialTheme.typography.bodySmall)
+                }
                 Button(
                     onClick = {
                         val value = parsedValue ?: return@Button
