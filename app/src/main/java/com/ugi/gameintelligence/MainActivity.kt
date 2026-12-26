@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import com.ugi.gameintelligence.capture.ScreenCaptureService
 import com.ugi.gameintelligence.ocr.GameValueParser
 import com.ugi.gameintelligence.core.domain.GameObservation
+import com.ugi.gameintelligence.core.backtesting.WalkForwardHistoricalBaseline
+import com.ugi.gameintelligence.core.backtesting.WalkForwardBacktestReport
 import com.ugi.gameintelligence.core.domain.GameType
 import com.ugi.gameintelligence.core.domain.ObservationSource
 import com.ugi.gameintelligence.core.simulation.HistoricalResamplingSimulator
@@ -119,6 +121,9 @@ private fun UgiApp(
     var simulationReport by remember { mutableStateOf<ResamplingReport?>(null) }
     var simulationGame by remember { mutableStateOf<GameType?>(null) }
     var simulationMessage by remember { mutableStateOf<String?>(null) }
+    var backtestReport by remember { mutableStateOf<WalkForwardBacktestReport?>(null) }
+    var backtestGame by remember { mutableStateOf<GameType?>(null) }
+    var backtestMessage by remember { mutableStateOf<String?>(null) }
     var captureMessage by remember { mutableStateOf<String?>(null) }
     var recognizedText by remember { mutableStateOf("") }
     var ocrCandidates by remember { mutableStateOf<List<Double>>(emptyList()) }
@@ -291,6 +296,39 @@ private fun UgiApp(
                         Text("Average of simulated means: ${"%.2f".format(simulated.averageOfSimulatedMeans)}")
                         Text("Median simulated mean: ${"%.2f".format(simulated.medianOfSimulatedMeans)}")
                         Text("Simulated mean range: ${"%.2f".format(simulated.lowestSimulatedMean)}–${"%.2f".format(simulated.highestSimulatedMean)}")
+                    }
+                }
+                Button(
+                    onClick = {
+                        backtestReport = WalkForwardHistoricalBaseline.evaluate(
+                            observations = observations,
+                            gameType = selectedGame,
+                            minimumTrainingObservations = 5
+                        )
+                        backtestGame = selectedGame
+                        backtestMessage = if (backtestReport == null) {
+                            "At least 6 observations across distinct timestamps are needed for this historical evaluation."
+                        } else {
+                            null
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Run chronological history check")
+                }
+                Text(
+                    "This retrospective check compares each result with the average of earlier records only. It does not forecast future outcomes.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+                backtestMessage?.let { Text(it, color = MaterialTheme.colorScheme.secondary) }
+                if (backtestGame == selectedGame) {
+                    backtestReport?.let { checked ->
+                        Text("Chronological baseline • ${checked.evaluatedObservationCount} evaluated records", style = MaterialTheme.typography.titleSmall)
+                        Text("Earlier training records: ${checked.trainingObservationCount}")
+                        Text("Mean absolute difference: ${"%.2f".format(checked.meanAbsoluteError)}")
+                        Text("Median absolute difference: ${"%.2f".format(checked.medianAbsoluteError)}")
+                        Text("Difference range: ${"%.2f".format(checked.minimumAbsoluteError)}–${"%.2f".format(checked.maximumAbsoluteError)}")
                     }
                 }
                 Text("Saved observations (${observations.size})", style = MaterialTheme.typography.titleMedium)
