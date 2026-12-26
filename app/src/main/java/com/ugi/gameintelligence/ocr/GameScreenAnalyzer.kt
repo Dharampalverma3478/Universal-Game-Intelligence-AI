@@ -71,7 +71,21 @@ object GameScreenAnalyzer {
             val line = originalLine.replace('×', 'x')
             val positive = positiveContext.findAll(originalLine).map { it.value.lowercase() }.distinct().toList()
             val negative = negativeContext.findAll(originalLine).map { it.value.lowercase() }.distinct().toList()
-            val contextScore = (positive.size * 3) - (negative.size * 2)
+            // Some games render a label and its value on separate OCR lines. Use
+            // immediate neighbors only when the candidate's own line has no label.
+            val adjacentLines = if (positive.isEmpty() && negative.isEmpty()) {
+                listOfNotNull(lines.getOrNull(lineIndex - 1), lines.getOrNull(lineIndex + 1))
+            } else {
+                emptyList()
+            }
+            val nearbyPositive = adjacentLines.flatMap { adjacent ->
+                positiveContext.findAll(adjacent.text).map { "near:${it.value.lowercase()}" }
+            }.distinct()
+            val nearbyNegative = adjacentLines.flatMap { adjacent ->
+                negativeContext.findAll(adjacent.text).map { "not-near:${it.value.lowercase()}" }
+            }.distinct()
+            val contextScore = (positive.size * 3) - (negative.size * 2) +
+                (nearbyPositive.size * 2) - (nearbyNegative.size * 2)
             val centerX = if (recognizedLine.left != null && recognizedLine.right != null && imageWidth > 0) {
                 (recognizedLine.left + recognizedLine.right) / 2.0 / imageWidth
             } else null
@@ -97,7 +111,8 @@ object GameScreenAnalyzer {
                         right = recognizedLine.right,
                         bottom = recognizedLine.bottom,
                         relevanceScore = contextScore + positionScore,
-                        contextHints = positive + negative.map { "not:$it" }
+                        contextHints = positive + negative.map { "not:$it" } +
+                            nearbyPositive + nearbyNegative
                     )
                 )
             }
