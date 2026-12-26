@@ -4,7 +4,7 @@ An Android research and practice assistant for analyzing user-authorized, visibl
 
 ## Current status
 
-Milestone 0 foundation and Milestone 1 application shell are scaffolded. The initial domain observation model and deterministic descriptive-statistics engine are now added with unit tests. Capture, OCR, database persistence, game-specific parsers, simulations and AI providers are **not implemented yet**.
+Milestone 0 foundation and Milestone 1 application shell are scaffolded. The validated observation model, deterministic descriptive-statistics engine, and initial Crash/Spin historical-analysis modules are implemented with unit tests. These modules summarize recorded values only; they do not predict outcomes. Screen capture, OCR, database persistence, game-specific screen parsers, simulations and AI providers are **not implemented yet**.
 
 ## Principles
 
