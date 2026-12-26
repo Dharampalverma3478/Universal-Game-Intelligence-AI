@@ -236,9 +236,9 @@ class ScreenCaptureService : Service() {
     }
 
     override fun onDestroy() {
-        if (!finished.get()) {
-            finished.set(true)
+        if (finished.compareAndSet(false, true)) {
             cleanupProjection()
+            deliver(null, "Screen analysis was interrupted. Please try again.")
         }
         super.onDestroy()
     }
