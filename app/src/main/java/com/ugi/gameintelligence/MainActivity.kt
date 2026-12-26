@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.ugi.gameintelligence.capture.ScreenCaptureService
+import com.ugi.gameintelligence.capture.ScreenCaptureResultStore
 import com.ugi.gameintelligence.ocr.GameValueParser
 import com.ugi.gameintelligence.core.domain.GameObservation
 import com.ugi.gameintelligence.core.backtesting.WalkForwardHistoricalBaseline
