@@ -33,7 +33,7 @@ Last updated: 2026-12-26
 - [x] Configurable trial count, deterministic random injection for repeatable tests.
 - [x] Input validation and explicit non-prediction semantics in the engine documentation.
 - [ ] Unit tests and debug APK verification for the new simulator (CI run pending).
-- [ ] User-facing simulation screen and explanatory labels.
+- [x] User-facing resampling demo button, summary display and non-prediction explanation (CI verification pending).
 - [ ] Chronological backtesting with leakage-safe date boundaries.
 
 ## Not implemented yet
@@ -44,7 +44,7 @@ Last updated: 2026-12-26
 
 ## Verification
 - GitHub Actions run #55 passed all 21 then-existing unit tests, assembled the debug APK, and uploaded the artifact.
-- Simulator and its tests were added after run #55; their CI verification is pending.
+- Simulator engine, five unit tests and the first user-facing demo screen were added after run #55; the newest CI checks are pending.
 - A successful CI build does not replace physical-device testing.
 - Historical resampling is an educational description of the recorded dataset, not a forecast, betting signal, or hidden RNG discovery.
 
