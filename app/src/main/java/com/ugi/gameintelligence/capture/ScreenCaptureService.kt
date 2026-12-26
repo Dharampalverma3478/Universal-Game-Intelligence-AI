@@ -46,6 +46,8 @@ class ScreenCaptureService : Service() {
     private var projectionCallback: MediaProjection.Callback? = null
     private val finished = AtomicBoolean(false)
     private val frameReceived = AtomicBoolean(false)
+    private var activeBitmap: Bitmap? = null
+    private var activeRecognizer: OnDeviceTextRecognizer? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -165,26 +167,46 @@ class ScreenCaptureService : Service() {
     }
 
     private fun runOcr(bitmap: Bitmap) {
+        if (finished.get()) {
+            bitmap.recycle()
+            return
+        }
         val recognizer = OnDeviceTextRecognizer()
+        activeBitmap = bitmap
+        activeRecognizer = recognizer
         try {
             recognizer.recognize(
                 InputImage.fromBitmap(bitmap, 0),
                 onSuccess = { text ->
-                    bitmap.recycle()
-                    recognizer.close()
-                    finishWithText(text)
+                    if (finished.get()) {
+                        releaseActiveOcrResources()
+                    } else {
+                        releaseActiveOcrResources()
+                        finishWithText(text)
+                    }
                 },
                 onFailure = { error ->
-                    bitmap.recycle()
-                    recognizer.close()
-                    finishWithError(error.message ?: "On-device text recognition failed.")
+                    if (finished.get()) {
+                        releaseActiveOcrResources()
+                    } else {
+                        releaseActiveOcrResources()
+                        finishWithError(error.message ?: "On-device text recognition failed.")
+                    }
                 }
             )
         } catch (error: Exception) {
-            bitmap.recycle()
-            recognizer.close()
+            releaseActiveOcrResources()
             finishWithError(error.message ?: "Could not process the captured image.")
         }
+    }
+
+    private fun releaseActiveOcrResources() {
+        activeBitmap?.let { bitmap ->
+            if (!bitmap.isRecycled) bitmap.recycle()
+        }
+        activeBitmap = null
+        runCatching { activeRecognizer?.close() }
+        activeRecognizer = null
     }
 
     private fun cleanupProjection() {
@@ -238,6 +260,7 @@ class ScreenCaptureService : Service() {
     override fun onDestroy() {
         if (finished.compareAndSet(false, true)) {
             cleanupProjection()
+            releaseActiveOcrResources()
             deliver(null, "Screen analysis was interrupted. Please try again.")
         }
         super.onDestroy()
