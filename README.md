@@ -1,34 +1,39 @@
 # Universal Game Intelligence AI
 
-An Android research and practice assistant for analyzing user-authorized, visible game observations. Initial modules: Crash and Spin.
+An Android research and practice assistant for recording and reviewing user-authorized, visible game observations. Initial modules: Crash and Spin.
 
 ## Current status
 
-Milestone 0 foundation and Milestone 1 application shell are scaffolded. The validated observation model, deterministic descriptive-statistics engine, Crash/Spin historical-analysis modules, and Room-backed local history are implemented. Crash/Spin analysis summarizes recorded values only; it does not predict outcomes. The app now includes a one-shot Android MediaProjection consent flow, a media-projection foreground service, on-device ML Kit text recognition, and reviewable Crash/Spin OCR candidates. The capture/OCR path compiles and its unit tests pass in GitHub Actions CI (run #49). It is not yet validated on a physical Android device; permission, capture timing, rotation, and OEM lifecycle behavior remain release blockers.
+The app includes local Room-backed observation history, manual entry and deletion, descriptive Crash/Spin statistics, historical resampling demonstrations, chronological walk-forward baseline checks, and CSV backup/restore with duplicate protection.
 
-## Principles
+The one-shot screen analysis flow uses Android MediaProjection consent and on-device ML Kit Latin OCR. It retains OCR line geometry and ranks extracted Crash multipliers or Spin numbers using simple context, adjacent-label and screen-position heuristics. OCR suggestions are never silently saved: the user must review a candidate and explicitly save it. These heuristics are not proof of a correct game result and are not a prediction engine.
 
-- Offline-first core.
+GitHub Actions run #109 passed unit tests, debug APK assembly and artifact upload. New adjacent-label OCR tests and ranking changes are being verified by the latest CI run. See [Development Status](DEVELOPMENT_STATUS.md) for the precise milestone and release blockers.
+
+## Privacy and safety principles
+
+- Offline-first core; no paid AI/API provider is required.
 - Android system consent is required before each one-shot screen capture.
 - A single captured frame is processed on-device and is not saved or uploaded by this feature.
-- OCR candidates are suggestions; the user must review and save observations manually. Saved entries retain whether their source was manual entry or screen OCR.
+- OCR candidates are suggestions; the user must review and save observations manually.
 - No automatic betting, spinning or cash-out.
-- No claims of guaranteed outcomes or hidden RNG discovery.
-- Uncertain recognition must be reviewable.
-- No screenshots or personal data uploaded without explicit consent.
+- No claims of guaranteed outcomes, future predictions or hidden RNG discovery.
+- Protected content may be blocked by Android or the source app; the app does not bypass those protections.
+
+See [Privacy](PRIVACY.md), [Architecture](ARCHITECTURE.md), [Testing Strategy](TESTING.md) and [Release Checklist](RELEASE_CHECKLIST.md).
 
 ## Build
 
 Requirements: Android Studio with JDK 17 and Android SDK 35.
 
-Open this folder in Android Studio and allow Gradle sync. Then run:
+The CI workflow currently provisions Gradle 8.11.1 and runs:
 
 ```bash
-./gradlew :app:testDebugUnitTest
-./gradlew :app:assembleDebug
+gradle testDebugUnitTest
+gradle assembleDebug
 ```
 
-This repository currently uses Gradle 8.11.1 in GitHub Actions. A checked-in Gradle Wrapper is still pending; use Android Studio's Gradle tooling or install Gradle 8.11.1 until the wrapper is added.
+A checked-in Gradle Wrapper is still pending. Until it is added, use Android Studio's Gradle tooling or install Gradle 8.11.1.
 
 ## Package
 
@@ -36,4 +41,4 @@ This repository currently uses Gradle 8.11.1 in GitHub Actions. A checked-in Gra
 
 ## Roadmap
 
-See `DEVELOPMENT_STATUS.md` and `docs/`.
+See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) and the project documentation.
