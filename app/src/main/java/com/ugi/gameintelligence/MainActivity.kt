@@ -164,7 +164,8 @@ private fun UgiApp(
             scope.launch {
                 runCatching {
                     val restored = withContext(Dispatchers.IO) {
-                        val csv = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use {\n                            it.readTextBounded(ObservationCsvBackupCodec.MAX_BACKUP_CHARS)\n                        }
+                        val csv = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use {
+                            it.readTextBounded(ObservationCsvBackupCodec.MAX_BACKUP_CHARS)\n                        }
                             ?: error("Could not read the selected backup file.")
                         ObservationCsvBackupCodec.decode(csv)
                     }
