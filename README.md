@@ -4,7 +4,7 @@ An Android research and practice assistant for analyzing user-authorized, visibl
 
 ## Current status
 
-Milestone 0 foundation and Milestone 1 application shell are scaffolded. Capture, OCR, database persistence, game parsers, statistics, simulations and AI providers are **not implemented yet**.
+Milestone 0 foundation and Milestone 1 application shell are scaffolded. The initial domain observation model and deterministic descriptive-statistics engine are now added with unit tests. Capture, OCR, database persistence, game-specific parsers, simulations and AI providers are **not implemented yet**.
 
 ## Principles
 
