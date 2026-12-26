@@ -25,6 +25,7 @@ data class GameObservation(
 ) {
     init {
         require(value.isFinite()) { "Observation value must be finite." }
+        require(value >= 0.0) { "Observation value cannot be negative." }
         require(observedAtEpochMillis >= 0L) { "Observation timestamp cannot be negative." }
         require(confidence.isFinite() && confidence in 0.0..1.0) {
             "Confidence must be between 0.0 and 1.0."
