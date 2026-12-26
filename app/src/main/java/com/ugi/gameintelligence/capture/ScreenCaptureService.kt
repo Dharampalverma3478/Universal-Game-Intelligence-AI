@@ -21,6 +21,7 @@ import android.util.DisplayMetrics
 import android.view.Display
 import android.view.WindowManager
 import com.ugi.gameintelligence.ocr.OnDeviceTextRecognizer
+import com.ugi.gameintelligence.ocr.RecognizedScreenText
 import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -33,7 +34,7 @@ class ScreenCaptureService : Service() {
         const val EXTRA_RESULT_CODE = "ugi.extra.RESULT_CODE"
         const val EXTRA_RESULT_DATA = "ugi.extra.RESULT_DATA"
         @Volatile
-        var resultCallback: ((String?, String?) -> Unit)? = null
+        var resultCallback: ((RecognizedScreenText?, String?) -> Unit)? = null
 
         private const val CHANNEL_ID = "ugi_screen_capture"
         private const val NOTIFICATION_ID = 4107
@@ -175,14 +176,14 @@ class ScreenCaptureService : Service() {
         activeBitmap = bitmap
         activeRecognizer = recognizer
         try {
-            recognizer.recognize(
+            recognizer.recognizeStructured(
                 InputImage.fromBitmap(bitmap, 0),
-                onSuccess = { text ->
+                onSuccess = { result ->
                     if (finished.get()) {
                         releaseActiveOcrResources()
                     } else {
                         releaseActiveOcrResources()
-                        finishWithText(text)
+                        finishWithText(result)
                     }
                 },
                 onFailure = { error ->
@@ -224,10 +225,10 @@ class ScreenCaptureService : Service() {
         projection = null
     }
 
-    private fun finishWithText(text: String) {
+    private fun finishWithText(result: RecognizedScreenText) {
         if (!finished.compareAndSet(false, true)) return
         cleanupProjection()
-        deliver(text, null)
+        deliver(result, null)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -240,10 +241,10 @@ class ScreenCaptureService : Service() {
         stopSelf()
     }
 
-    private fun deliver(text: String?, error: String?) {
+    private fun deliver(result: RecognizedScreenText?, error: String?) {
         val callback = resultCallback
         resultCallback = null
-        mainHandler.post { callback?.invoke(text, error) }
+        mainHandler.post { callback?.invoke(result, error) }
     }
 
     private fun createNotificationChannel() {
