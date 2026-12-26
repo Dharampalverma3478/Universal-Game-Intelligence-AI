@@ -35,6 +35,7 @@ class RoomObservationRepository(
 }
 
 private fun GameObservation.toEntity() = ObservationEntity(
+    id = id,
     gameType = gameType.name,
     value = value,
     observedAtEpochMillis = observedAtEpochMillis,
@@ -44,6 +45,7 @@ private fun GameObservation.toEntity() = ObservationEntity(
 )
 
 private fun ObservationEntity.toDomain() = GameObservation(
+    id = id,
     gameType = GameType.valueOf(gameType),
     value = value,
     observedAtEpochMillis = observedAtEpochMillis,
