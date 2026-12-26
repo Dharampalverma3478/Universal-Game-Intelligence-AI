@@ -41,6 +41,8 @@ import com.ugi.gameintelligence.ocr.GameValueParser
 import com.ugi.gameintelligence.core.domain.GameObservation
 import com.ugi.gameintelligence.core.domain.GameType
 import com.ugi.gameintelligence.core.domain.ObservationSource
+import com.ugi.gameintelligence.core.simulation.HistoricalResamplingSimulator
+import com.ugi.gameintelligence.core.simulation.ResamplingReport
 import com.ugi.gameintelligence.crash.CrashAnalysisEngine
 import com.ugi.gameintelligence.spin.SpinAnalysisEngine
 import com.ugi.gameintelligence.data.local.UgiDatabaseProvider
@@ -114,6 +116,9 @@ private fun UgiApp(
     var pendingDelete by remember { mutableStateOf<GameObservation?>(null) }
     var isCapturing by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
+    var simulationReport by remember { mutableStateOf<ResamplingReport?>(null) }
+    var simulationGame by remember { mutableStateOf<GameType?>(null) }
+    var simulationMessage by remember { mutableStateOf<String?>(null) }
     var captureMessage by remember { mutableStateOf<String?>(null) }
     var recognizedText by remember { mutableStateOf("") }
     var ocrCandidates by remember { mutableStateOf<List<Double>>(emptyList()) }
@@ -247,6 +252,45 @@ private fun UgiApp(
                     Text("Median: ${"%.2f".format(stats.median)}  •  Range: ${stats.minimum}–${stats.maximum}")
                     stats.sampleStandardDeviation?.let {
                         Text("Sample standard deviation: ${"%.2f".format(it)}")
+                    }
+                }
+                Button(
+                    onClick = {
+                        val history = observations.filter { it.gameType == selectedGame }.map { it.value }
+                        if (history.isEmpty()) {
+                            simulationReport = null
+                            simulationGame = null
+                            simulationMessage = "Record at least one ${selectedGame.name} result before running the resampling demo."
+                        } else {
+                            runCatching {
+                                HistoricalResamplingSimulator.simulate(history = history)
+                            }.onSuccess {
+                                simulationReport = it
+                                simulationGame = selectedGame
+                                simulationMessage = null
+                            }.onFailure {
+                                simulationReport = null
+                                simulationGame = null
+                                simulationMessage = "The resampling demo could not be completed."
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Run historical resampling demo")
+                }
+                Text(
+                    "This repeatedly resamples your saved history. It is a statistical demonstration, not a prediction of future results.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+                simulationMessage?.let { Text(it, color = MaterialTheme.colorScheme.secondary) }
+                if (simulationGame == selectedGame) {
+                    simulationReport?.let { simulated ->
+                        Text("Resampling demo • ${simulated.trialCount} trials", style = MaterialTheme.typography.titleSmall)
+                        Text("Average of simulated means: ${"%.2f".format(simulated.averageOfSimulatedMeans)}")
+                        Text("Median simulated mean: ${"%.2f".format(simulated.medianOfSimulatedMeans)}")
+                        Text("Simulated mean range: ${"%.2f".format(simulated.lowestSimulatedMean)}–${"%.2f".format(simulated.highestSimulatedMean)}")
                     }
                 }
                 Text("Saved observations (${observations.size})", style = MaterialTheme.typography.titleMedium)
