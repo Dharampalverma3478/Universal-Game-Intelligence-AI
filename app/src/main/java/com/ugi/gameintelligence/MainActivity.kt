@@ -110,6 +110,7 @@ private fun UgiApp(
     var message by remember { mutableStateOf<String?>(null) }
     var pendingDelete by remember { mutableStateOf<GameObservation?>(null) }
     var isCapturing by remember { mutableStateOf(false) }
+    var isSaving by remember { mutableStateOf(false) }
     var captureMessage by remember { mutableStateOf<String?>(null) }
     var recognizedText by remember { mutableStateOf("") }
     var ocrCandidates by remember { mutableStateOf<List<Double>>(emptyList()) }
@@ -201,8 +202,9 @@ private fun UgiApp(
                 Button(
                     onClick = {
                         val value = parsedValue ?: return@Button
+                        isSaving = true
                         scope.launch {
-                            runCatching {
+                            try {
                                 repository.add(
                                     GameObservation(
                                         gameType = selectedGame,
@@ -213,21 +215,27 @@ private fun UgiApp(
                                         isVerified = true
                                     )
                                 )
-                            }.onSuccess {
                                 valueText = ""
                                 valueSource = ObservationSource.MANUAL
                                 message = "Observation saved on this device."
-                            }.onFailure {
+                            } catch (_: Exception) {
                                 message = "Could not save observation. Please try again."
+                            } finally {
+                                isSaving = false
                             }
                         }
                     },
-                    enabled = canSave
+                    enabled = canSave && !isSaving
                 ) {
-                    Text("Save observation")
+                    Text(if (isSaving) "Saving…" else "Save observation")
                 }
                 message?.let { Text(it, color = MaterialTheme.colorScheme.secondary) }
                 Text("${selectedGame.name} historical summary", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "These statistics describe past recorded results only. They do not predict or guarantee the next game outcome.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.secondary
+                )
                 val stats = report.statistics
                 if (stats == null) {
                     Text("Add observations to see descriptive statistics.")
