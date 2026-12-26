@@ -3,9 +3,8 @@ package com.ugi.gameintelligence.ocr
 /**
  * Game-agnostic extraction from OCR text.
  *
- * It deliberately preserves the source line and token instead of claiming that
- * a number is the actual game result. Different games can place unrelated
- * numbers on the same screen, so the UI must keep candidates reviewable.
+ * Context and screen position only rank suggestions; they never certify that a
+ * number is a game result. The user must review every candidate before saving.
  */
 enum class GameValueKind {
     MULTIPLIER,
@@ -17,7 +16,13 @@ data class GameValueCandidate(
     val rawToken: String,
     val lineIndex: Int,
     val lineText: String,
-    val kind: GameValueKind
+    val kind: GameValueKind,
+    val left: Int? = null,
+    val top: Int? = null,
+    val right: Int? = null,
+    val bottom: Int? = null,
+    val relevanceScore: Int = 0,
+    val contextHints: List<String> = emptyList()
 )
 
 object GameScreenAnalyzer {
@@ -27,22 +32,54 @@ object GameScreenAnalyzer {
     private val numberPattern = Regex(
         """(?<![\p{L}\p{N}_.+-])\d+(?:[.,]\d+)?(?![\p{L}\p{N}.])"""
     )
+    private val positiveContext = Regex(
+        """(?i)\b(result|winning|winner|outcome|multiplier|crash|landed|number|spin|payout)\b"""
+    )
+    private val negativeContext = Regex(
+        """(?i)\b(balance|wallet|bet|stake|deposit|withdraw|round\s*(?:id|no\.?|number)|id|coins?|credits?|history|total)\b"""
+    )
 
     fun crashCandidates(text: String): List<GameValueCandidate> =
-        extract(text, multiplierPattern, GameValueKind.MULTIPLIER) { it.groupValues[1] }
+        extract(text.lineSequence().map { RecognizedTextLine(it, null, null, null, null) }.toList(),
+            multiplierPattern, GameValueKind.MULTIPLIER, 0, 0) { it.groupValues[1] }
 
     fun spinCandidates(text: String): List<GameValueCandidate> =
-        extract(text, numberPattern, GameValueKind.NUMBER) { it.value }
+        extract(text.lineSequence().map { RecognizedTextLine(it, null, null, null, null) }.toList(),
+            numberPattern, GameValueKind.NUMBER, 0, 0) { it.value }
+
+    fun crashCandidates(screen: RecognizedScreenText): List<GameValueCandidate> =
+        extract(screen.lines, multiplierPattern, GameValueKind.MULTIPLIER, screen.imageWidth, screen.imageHeight) {
+            it.groupValues[1]
+        }
+
+    fun spinCandidates(screen: RecognizedScreenText): List<GameValueCandidate> =
+        extract(screen.lines, numberPattern, GameValueKind.NUMBER, screen.imageWidth, screen.imageHeight) {
+            it.value
+        }
 
     private fun extract(
-        text: String,
+        lines: List<RecognizedTextLine>,
         pattern: Regex,
         kind: GameValueKind,
+        imageWidth: Int,
+        imageHeight: Int,
         token: (MatchResult) -> String
     ): List<GameValueCandidate> = buildList {
-        text.lineSequence().forEachIndexed { lineIndex, originalLine ->
+        lines.forEachIndexed { lineIndex, recognizedLine ->
+            val originalLine = recognizedLine.text
             // OCR engines may render the multiplier suffix as a multiplication sign.
             val line = originalLine.replace('×', 'x')
+            val positive = positiveContext.findAll(originalLine).map { it.value.lowercase() }.distinct().toList()
+            val negative = negativeContext.findAll(originalLine).map { it.value.lowercase() }.distinct().toList()
+            val contextScore = (positive.size * 3) - (negative.size * 2)
+            val centerX = if (recognizedLine.left != null && recognizedLine.right != null && imageWidth > 0) {
+                (recognizedLine.left + recognizedLine.right) / 2.0 / imageWidth
+            } else null
+            val centerY = if (recognizedLine.top != null && recognizedLine.bottom != null && imageHeight > 0) {
+                (recognizedLine.top + recognizedLine.bottom) / 2.0 / imageHeight
+            } else null
+            val positionScore = if (centerX != null && centerY != null &&
+                centerX in 0.15..0.85 && centerY in 0.15..0.85) 1 else 0
             pattern.findAll(line).forEach { match ->
                 val raw = token(match)
                 val value = raw.replace(',', '.').toDoubleOrNull()
@@ -54,7 +91,13 @@ object GameScreenAnalyzer {
                         rawToken = match.value,
                         lineIndex = lineIndex,
                         lineText = originalLine.trim(),
-                        kind = kind
+                        kind = kind,
+                        left = recognizedLine.left,
+                        top = recognizedLine.top,
+                        right = recognizedLine.right,
+                        bottom = recognizedLine.bottom,
+                        relevanceScore = contextScore + positionScore,
+                        contextHints = positive + negative.map { "not:$it" }
                     )
                 )
             }
