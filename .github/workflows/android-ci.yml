@@ -35,7 +35,8 @@ jobs:
           gradle-version: "8.11.1"
 
       - name: Run unit tests
-        run: gradle testDebugUnitTest
+        run: |
+          if [ -x ./gradlew ]; then ./gradlew testDebugUnitTest; else gradle testDebugUnitTest; fi
 
       - name: Assemble debug APK
         run: gradle assembleDebug
