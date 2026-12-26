@@ -17,7 +17,15 @@ class ObservationCsvBackupCodecTest {
         source: ObservationSource = ObservationSource.SCREEN_OCR,
         confidence: Double = 0.85,
         verified: Boolean = true
-    ) = GameObservation(id, gameType, value, time, source, confidence, verified)
+    ) = GameObservation(
+        id = id,
+        gameType = gameType,
+        value = value,
+        observedAtEpochMillis = time,
+        source = source,
+        confidence = confidence,
+        isVerified = verified
+    )
 
     @Test
     fun roundTripsAllObservationFieldsAndResetsDatabaseIds() {
