@@ -1,5 +1,6 @@
 package com.ugi.gameintelligence.capture
 
+import com.ugi.gameintelligence.ocr.RecognizedScreenText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -9,7 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * This prevents the service callback from retaining a destroyed Activity or Compose lambda.
  */
 data class ScreenCaptureResult(
-    val text: String?,
+    val recognized: RecognizedScreenText?,
     val error: String?
 )
 
@@ -17,8 +18,8 @@ object ScreenCaptureResultStore {
     private val mutableResult = MutableStateFlow<ScreenCaptureResult?>(null)
     val result: StateFlow<ScreenCaptureResult?> = mutableResult.asStateFlow()
 
-    fun publish(text: String?, error: String?) {
-        mutableResult.value = ScreenCaptureResult(text, error)
+    fun publish(recognized: RecognizedScreenText?, error: String?) {
+        mutableResult.value = ScreenCaptureResult(recognized, error)
     }
 
     fun clear() {
