@@ -99,6 +99,29 @@ class GameScreenAnalyzerTest {
     }
 
     @Test
+    fun usesAdjacentLabelsWhenValueIsOnItsOwnOcrLine() {
+        val screen = com.ugi.gameintelligence.ocr.RecognizedScreenText(
+            text = "RESULT\\n7\\n---\\nBALANCE\\n500",
+            imageWidth = 400,
+            imageHeight = 800,
+            lines = listOf(
+                com.ugi.gameintelligence.ocr.RecognizedTextLine("RESULT", 100, 100, 300, 140),
+                com.ugi.gameintelligence.ocr.RecognizedTextLine("7", 150, 150, 180, 190),
+                com.ugi.gameintelligence.ocr.RecognizedTextLine("---", 100, 200, 300, 220),
+                com.ugi.gameintelligence.ocr.RecognizedTextLine("BALANCE", 100, 500, 300, 540),
+                com.ugi.gameintelligence.ocr.RecognizedTextLine("500", 150, 550, 190, 590)
+            )
+        )
+
+        val found = GameScreenAnalyzer.spinCandidates(screen)
+        val resultValue = found.single { it.value == 7.0 }
+        val balanceValue = found.single { it.value == 500.0 }
+        assertTrue(resultValue.relevanceScore > balanceValue.relevanceScore)
+        assertTrue(resultValue.contextHints.contains("near:result"))
+        assertTrue(balanceValue.contextHints.contains("not-near:balance"))
+    }
+
+    @Test
     fun missingBoundingBoxesDoNotInventPositionScores() {
         val screen = com.ugi.gameintelligence.ocr.RecognizedScreenText(
             text = "Result 9",
