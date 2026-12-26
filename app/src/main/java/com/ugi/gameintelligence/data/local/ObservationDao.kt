@@ -11,6 +11,9 @@ interface ObservationDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(observation: ObservationEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAll(observations: List<ObservationEntity>): List<Long>
+
     @Query("SELECT * FROM game_observations ORDER BY observedAtEpochMillis DESC")
     fun observeAll(): Flow<List<ObservationEntity>>
 
