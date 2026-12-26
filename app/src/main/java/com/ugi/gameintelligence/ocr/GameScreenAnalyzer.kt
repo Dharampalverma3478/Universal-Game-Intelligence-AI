@@ -40,7 +40,9 @@ object GameScreenAnalyzer {
         kind: GameValueKind,
         token: (MatchResult) -> String
     ): List<GameValueCandidate> = buildList {
-        text.lineSequence().forEachIndexed { lineIndex, line ->
+        text.lineSequence().forEachIndexed { lineIndex, originalLine ->
+            // OCR engines may render the multiplier suffix as a multiplication sign.
+            val line = originalLine.replace('×', 'x')
             pattern.findAll(line).forEach { match ->
                 val raw = token(match)
                 val value = raw.replace(',', '.').toDoubleOrNull()
@@ -51,7 +53,7 @@ object GameScreenAnalyzer {
                         value = value,
                         rawToken = match.value,
                         lineIndex = lineIndex,
-                        lineText = line.trim(),
+                        lineText = originalLine.trim(),
                         kind = kind
                     )
                 )
