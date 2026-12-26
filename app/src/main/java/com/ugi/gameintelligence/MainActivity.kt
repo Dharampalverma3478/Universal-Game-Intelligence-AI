@@ -106,6 +106,7 @@ private fun UgiApp(
 ) {
     var selectedGame by remember { mutableStateOf(GameType.CRASH) }
     var valueText by remember { mutableStateOf("") }
+    var valueSource by remember { mutableStateOf(ObservationSource.MANUAL) }
     var message by remember { mutableStateOf<String?>(null) }
     var pendingDelete by remember { mutableStateOf<GameObservation?>(null) }
     var isCapturing by remember { mutableStateOf(false) }
@@ -141,7 +142,7 @@ private fun UgiApp(
                 }
                 OutlinedTextField(
                     value = valueText,
-                    onValueChange = { valueText = it; message = null },
+                    onValueChange = { valueText = it; valueSource = ObservationSource.MANUAL; message = null },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(if (selectedGame == GameType.CRASH) "Crash multiplier" else "Spin result (number)") },
                     singleLine = true
@@ -165,6 +166,7 @@ private fun UgiApp(
                                 }
                                 if (ocrCandidates.size == 1) {
                                     valueText = ocrCandidates.first().toString()
+                                    valueSource = ObservationSource.SCREEN_OCR
                                 }
                                 captureMessage = if (ocrCandidates.isEmpty()) {
                                     "No matching number found. You can enter the value manually."
@@ -187,7 +189,7 @@ private fun UgiApp(
                 if (ocrCandidates.isNotEmpty()) {
                     Text("OCR candidates — tap the correct result to review:")
                     ocrCandidates.take(8).forEach { candidate ->
-                        TextButton(onClick = { valueText = candidate.toString(); message = "Review the value, then save it manually." }) {
+                        TextButton(onClick = { valueText = candidate.toString(); valueSource = ObservationSource.SCREEN_OCR; message = "Review the value, then save it manually." }) {
                             Text("Use $candidate")
                         }
                     }
@@ -206,13 +208,14 @@ private fun UgiApp(
                                         gameType = selectedGame,
                                         value = value,
                                         observedAtEpochMillis = System.currentTimeMillis(),
-                                        source = ObservationSource.MANUAL,
+                                        source = valueSource,
                                         confidence = 1.0,
                                         isVerified = true
                                     )
                                 )
                             }.onSuccess {
                                 valueText = ""
+                                valueSource = ObservationSource.MANUAL
                                 message = "Observation saved on this device."
                             }.onFailure {
                                 message = "Could not save observation. Please try again."
