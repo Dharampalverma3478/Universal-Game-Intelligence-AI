@@ -101,7 +101,7 @@ class GameScreenAnalyzerTest {
     @Test
     fun usesAdjacentLabelsWhenValueIsOnItsOwnOcrLine() {
         val screen = com.ugi.gameintelligence.ocr.RecognizedScreenText(
-            text = "RESULT\\n7\\n---\\nBALANCE\\n500",
+            text = "RESULT\n7\n---\nBALANCE\n500",
             imageWidth = 400,
             imageHeight = 800,
             lines = listOf(
