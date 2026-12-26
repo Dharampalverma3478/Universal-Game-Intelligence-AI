@@ -15,6 +15,8 @@ Last updated: 2026-12-26
 - [x] Room-backed local observation history, manual entry and deletion.
 - [x] Descriptive statistics and separate Crash/Spin historical summaries.
 - [x] Unit tests for statistics and analysis engines.
+- [x] Save-in-progress guard against duplicate taps.
+- [x] Compact-screen scrolling and fixed-height observation history.
 
 ## Milestone 2 — One-shot Capture and OCR
 - [x] Android MediaProjection system-consent launcher.
@@ -23,25 +25,32 @@ Last updated: 2026-12-26
 - [x] On-device ML Kit Latin text recognition.
 - [x] Conservative Crash multiplier and Spin numeric candidate parsers.
 - [x] OCR candidates are reviewable; user must manually save observations.
-- [x] Latest capture/OCR integration CI build and unit tests (GitHub Actions run #49, all steps successful).
 - [ ] Physical-device permission, capture, rotation and lifecycle verification (requires an Android handset test).
 - [ ] Synthetic OCR fixture coverage and ambiguity handling.
 
+## Milestone 3 — Offline Simulation
+- [x] Pure Kotlin historical resampling engine (bootstrap-style, sampling recorded values with replacement).
+- [x] Configurable trial count, deterministic random injection for repeatable tests.
+- [x] Input validation and explicit non-prediction semantics in the engine documentation.
+- [ ] Unit tests and debug APK verification for the new simulator (CI run pending).
+- [ ] User-facing simulation screen and explanatory labels.
+- [ ] Chronological backtesting with leakage-safe date boundaries.
+
 ## Not implemented yet
 - Symbol/image recognition and game-specific layout profiles.
-- Simulation engine and chronological backtesting.
-- AI provider integrations.
-- Export/restore and data migration tests.
+- AI provider integrations (not required for offline core).
+- Export/restore and Room migration tests.
 - Release signing, accessibility review and Play Store preparation.
 
 ## Verification
-- Earlier CI builds verified the Room-backed manual history and parser changes.
-- Latest capture/OCR integration CI run #49 passed: unit tests, debug APK assembly and artifact upload. This verifies compilation and unit tests, not real-device capture.
+- GitHub Actions run #55 passed all 21 then-existing unit tests, assembled the debug APK, and uploaded the artifact.
+- Simulator and its tests were added after run #55; their CI verification is pending.
 - A successful CI build does not replace physical-device testing.
-- Do not claim game outcome prediction or hidden RNG discovery.
+- Historical resampling is an educational description of the recorded dataset, not a forecast, betting signal, or hidden RNG discovery.
 
 ## Next actions
-1. Add synthetic OCR fixtures and parser ambiguity tests.
-2. Test Android permission grant/deny, one-frame capture, timeout, app rotation and service interruption on a physical device.
-3. Add Room migration and export/restore tests.
-4. Continue with symbol/layout recognition only after capture is verified.
+1. Verify the new simulation tests and debug APK in CI.
+2. Review screen-capture callback/lifecycle and OCR resource cleanup.
+3. Add synthetic OCR fixtures and ambiguity tests.
+4. Add export/restore and Room migration tests.
+5. Proceed with symbol/layout recognition and user-facing simulation only with clear validation and non-prediction wording.
