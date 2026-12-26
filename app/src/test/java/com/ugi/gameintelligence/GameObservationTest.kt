@@ -38,6 +38,19 @@ class GameObservationTest {
     }
 
     @Test
+    fun negativeObservationValueIsRejected() {
+        assertThrows(IllegalArgumentException::class.java) {
+            GameObservation(
+                gameType = GameType.CRASH,
+                value = -0.1,
+                observedAtEpochMillis = 1L,
+                source = ObservationSource.MANUAL,
+                confidence = 1.0
+            )
+        }
+    }
+
+    @Test
     fun negativeTimestampIsRejected() {
         assertThrows(IllegalArgumentException::class.java) {
             GameObservation(
