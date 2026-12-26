@@ -140,13 +140,13 @@ private fun UgiApp(
         } else {
             val recognized = result.recognized
             recognizedText = recognized?.text.orEmpty()
-            ocrCandidates = if (recognized == null) {
+            ocrCandidates = (if (recognized == null) {
                 emptyList()
             } else if (selectedGame == GameType.CRASH) {
                 GameValueParser.crashCandidates(recognized)
             } else {
                 GameValueParser.spinCandidates(recognized)
-            }.sortedByDescending { it.relevanceScore }
+            }).sortedByDescending { it.relevanceScore }
             if (ocrCandidates.size == 1) {
                 valueText = ocrCandidates.first().value.toString()
                 valueSource = ObservationSource.SCREEN_OCR
@@ -258,8 +258,19 @@ private fun UgiApp(
                 if (ocrCandidates.isNotEmpty()) {
                     Text("OCR candidates — tap the correct result to review:")
                     ocrCandidates.take(8).forEach { candidate ->
-                        TextButton(onClick = { valueText = candidate.toString(); valueSource = ObservationSource.SCREEN_OCR; message = "Review the value, then save it manually." }) {
-                            Text("Use $candidate")
+                        TextButton(
+                            onClick = {
+                                valueText = candidate.value.toString()
+                                valueSource = ObservationSource.SCREEN_OCR
+                                message = "Review the value, then save it manually."
+                            }
+                        ) {
+                            Column {
+                                Text("Use ${candidate.value} • relevance ${candidate.relevanceScore}")
+                                if (candidate.lineText.isNotBlank()) {
+                                    Text(candidate.lineText, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
                         }
                     }
                 }
