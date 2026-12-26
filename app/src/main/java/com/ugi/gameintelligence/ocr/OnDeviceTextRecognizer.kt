@@ -12,13 +12,51 @@ import java.io.Closeable
 class OnDeviceTextRecognizer : Closeable {
     private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
+    /** Compatibility API for callers that only need the recognized text. */
     fun recognize(
         image: InputImage,
         onSuccess: (String) -> Unit,
         onFailure: (Exception) -> Unit
     ) {
+        recognizeStructured(
+            image = image,
+            onSuccess = { result -> onSuccess(result.text) },
+            onFailure = onFailure
+        )
+    }
+
+    /**
+     * Returns each recognized line with its ML Kit bounding rectangle.
+     * Geometry stays in captured-image pixel coordinates for later normalization.
+     */
+    fun recognizeStructured(
+        image: InputImage,
+        onSuccess: (RecognizedScreenText) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
         recognizer.process(image)
-            .addOnSuccessListener { result -> onSuccess(result.text) }
+            .addOnSuccessListener { result ->
+                val lines = result.textBlocks.flatMap { block ->
+                    block.lines.map { line ->
+                        val bounds = line.boundingBox
+                        RecognizedTextLine(
+                            text = line.text,
+                            left = bounds?.left,
+                            top = bounds?.top,
+                            right = bounds?.right,
+                            bottom = bounds?.bottom
+                        )
+                    }
+                }
+                onSuccess(
+                    RecognizedScreenText(
+                        text = result.text,
+                        imageWidth = image.width,
+                        imageHeight = image.height,
+                        lines = lines
+                    )
+                )
+            }
             .addOnFailureListener { error -> onFailure(error) }
     }
 
