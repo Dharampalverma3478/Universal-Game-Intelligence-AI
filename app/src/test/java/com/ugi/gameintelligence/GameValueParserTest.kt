@@ -43,7 +43,7 @@ class GameValueParserTest {
     fun doesNotExtractDigitsEmbeddedInWordsOrSignedValues() {
         assertEquals(
             listOf(8.0),
-            GameValueParser.spinCandidates("v2 build 1.5 score -3.5 bonus +6.0 result 8")
+            GameValueParser.spinCandidates("v2 build1.5 score -3.5 bonus +6.0 result 8")
         )
     }
 
