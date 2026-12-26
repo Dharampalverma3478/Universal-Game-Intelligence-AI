@@ -254,7 +254,7 @@ private fun UgiApp(
                                         "Recorded " + SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault())
                                             .format(Date(item.observedAtEpochMillis))
                                     )
-                                    Text(if (item.isVerified) "Manually entered" else "Unverified")
+                                    Text("${if (item.source == ObservationSource.SCREEN_OCR) "Screen OCR" else "Manual entry"} • ${if (item.isVerified) "Reviewed" else "Unverified"}")
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                         TextButton(onClick = { pendingDelete = item }) {
                                             Text("Delete")
