@@ -7,7 +7,8 @@ Last updated: 2026-12-26
 - [x] Architecture, privacy, database and testing documents.
 - [x] Source repository created and code pushed to GitHub.
 - [x] Android CI workflow configured.
-- [x] Dependabot weekly dependency updates and a high-severity dependency-review PR workflow are configured; review any reported alerts before release.
+- [x] Dependabot weekly Gradle and GitHub Actions version updates are configured.
+- [ ] GitHub dependency review is unavailable on this private repository without GitHub Advanced Security; the workflow now skips instead of failing. Review dependency versions/alerts before release.
 - [ ] Checked-in Gradle Wrapper; an automated bootstrap workflow now generates it, verifies a clean build, and commits the wrapper files to `main`.
 
 ## Milestone 1 — Local Observation and Analysis
@@ -58,7 +59,6 @@ Last updated: 2026-12-26
 - Multilingual OCR beyond the currently configured ML Kit Latin recognizer.
 - AI provider integrations (optional; not required for the offline core).
 - Release signing, accessibility review and Play Store preparation.
-- Broader multilingual OCR beyond the currently configured ML Kit Latin recognizer.
 
 ## Verification
 - GitHub Actions run #109 passed unit tests, debug APK assembly and artifact upload for commit `a47a692`.
