@@ -4,12 +4,14 @@ An Android research and practice assistant for analyzing user-authorized, visibl
 
 ## Current status
 
-Milestone 0 foundation and Milestone 1 application shell are scaffolded. The validated observation model, deterministic descriptive-statistics engine, initial Crash/Spin historical-analysis modules, and a Room-backed observation persistence layer are now present. Crash/Spin analysis summarizes recorded values only; it does not predict outcomes. Manual observation entry and live local-history display are now wired to the Room database in the starter UI. Screen capture, OCR, game-specific screen parsers, simulations, AI providers, and device-level verification are **not implemented yet**.
+Milestone 0 foundation and Milestone 1 application shell are scaffolded. The validated observation model, deterministic descriptive-statistics engine, Crash/Spin historical-analysis modules, and Room-backed local history are implemented. Crash/Spin analysis summarizes recorded values only; it does not predict outcomes. The app now includes a one-shot Android MediaProjection consent flow, a media-projection foreground service, on-device ML Kit text recognition, and reviewable Crash/Spin OCR candidates. The capture path is code-complete but still requires a successful CI build and real-device verification before it can be considered validated.
 
 ## Principles
 
 - Offline-first core.
-- Explicit user consent for any future screen capture.
+- Android system consent is required before each one-shot screen capture.
+- A single captured frame is processed on-device and is not saved or uploaded by this feature.
+- OCR candidates are suggestions; the user must review and save observations manually.
 - No automatic betting, spinning or cash-out.
 - No claims of guaranteed outcomes or hidden RNG discovery.
 - Uncertain recognition must be reviewable.
