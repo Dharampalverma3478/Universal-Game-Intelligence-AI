@@ -10,7 +10,7 @@ import com.ugi.gameintelligence.core.domain.ObservationSource
  */
 object ObservationCsvBackupCodec {
     private const val MAX_RECORDS = 10_000
-    private const val MAX_BACKUP_CHARS = 5_000_000
+    const val MAX_BACKUP_CHARS = 5_000_000
     private val header = listOf(
         "ugi_observations_v1",
         "id",
