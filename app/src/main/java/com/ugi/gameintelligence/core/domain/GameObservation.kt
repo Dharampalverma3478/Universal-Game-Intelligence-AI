@@ -20,7 +20,8 @@ data class GameObservation(
     val observedAtEpochMillis: Long,
     val source: ObservationSource,
     val confidence: Double,
-    val isVerified: Boolean = false
+    val isVerified: Boolean = false,
+    val id: Long = 0L
 ) {
     init {
         require(value.isFinite()) { "Observation value must be finite." }
