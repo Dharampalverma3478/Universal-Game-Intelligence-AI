@@ -18,7 +18,11 @@ jobs:
   instrumented:
     name: Room and Compose tests on emulator
     runs-on: ubuntu-22.04
-    timeout-minutes: 40
+    timeout-minutes: 50
+    env:
+      # GitHub-hosted Linux runners may not expose KVM. Android Emulator
+      # otherwise exits immediately when the action launches it with -accel off.
+      ANDROID_I_WANT_MY_TCG: "yes"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
