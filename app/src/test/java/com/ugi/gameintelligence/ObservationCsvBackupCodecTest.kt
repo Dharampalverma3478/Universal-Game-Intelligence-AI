@@ -56,6 +56,11 @@ class ObservationCsvBackupCodecTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
+    fun rejectsBackupsOverCharacterLimit() {
+        ObservationCsvBackupCodec.decode("x".repeat(ObservationCsvBackupCodec.MAX_BACKUP_CHARS + 1))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
     fun rejectsUnknownBackupVersion() {
         ObservationCsvBackupCodec.decode("ugi_observations_v2,id,gameType,value,observedAtEpochMillis,source,confidence,isVerified\n")
     }
