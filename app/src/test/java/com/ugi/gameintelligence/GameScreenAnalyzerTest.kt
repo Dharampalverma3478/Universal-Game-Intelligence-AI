@@ -55,4 +55,63 @@ class GameScreenAnalyzerTest {
             GameScreenAnalyzer.crashCandidates("Previous 2x\nCurrent 2x").map { it.value }
         )
     }
+    @Test
+    fun structuredSpinCandidatesRetainBoundsAndRankResultContextAboveAccountNumbers() {
+        val screen = com.ugi.gameintelligence.ocr.RecognizedScreenText(
+            text = "Balance 500\\nWinning result 7\\nRound ID 20261226",
+            imageWidth = 1000,
+            imageHeight = 2000,
+            lines = listOf(
+                com.ugi.gameintelligence.ocr.RecognizedTextLine("Balance 500", 10, 100, 180, 150),
+                com.ugi.gameintelligence.ocr.RecognizedTextLine("Winning result 7", 300, 900, 700, 1000),
+                com.ugi.gameintelligence.ocr.RecognizedTextLine("Round ID 20261226", 10, 1800, 300, 1850)
+            )
+        )
+
+        val found = GameScreenAnalyzer.spinCandidates(screen)
+        assertEquals(listOf(500.0, 7.0, 20261226.0), found.map { it.value })
+        assertTrue(found[1].relevanceScore > found[0].relevanceScore)
+        assertTrue(found[1].relevanceScore > found[2].relevanceScore)
+        assertEquals(300, found[1].left)
+        assertEquals(900, found[1].top)
+        assertTrue(found[1].contextHints.contains("winning"))
+        assertTrue(found[2].contextHints.contains("not:id"))
+    }
+
+    @Test
+    fun structuredCrashCandidatesPreserveBoundingBoxAndMultiplierContext() {
+        val screen = com.ugi.gameintelligence.ocr.RecognizedScreenText(
+            text = "Multiplier 3.5x",
+            imageWidth = 800,
+            imageHeight = 1600,
+            lines = listOf(
+                com.ugi.gameintelligence.ocr.RecognizedTextLine(
+                    "Multiplier 3.5x", 250, 700, 550, 760
+                )
+            )
+        )
+
+        val candidate = GameScreenAnalyzer.crashCandidates(screen).single()
+        assertEquals(3.5, candidate.value, 0.0)
+        assertEquals(250, candidate.left)
+        assertEquals(550, candidate.right)
+        assertTrue(candidate.relevanceScore >= 3)
+    }
+
+    @Test
+    fun missingBoundingBoxesDoNotInventPositionScores() {
+        val screen = com.ugi.gameintelligence.ocr.RecognizedScreenText(
+            text = "Result 9",
+            imageWidth = 100,
+            imageHeight = 100,
+            lines = listOf(
+                com.ugi.gameintelligence.ocr.RecognizedTextLine("Result 9", null, null, null, null)
+            )
+        )
+
+        val candidate = GameScreenAnalyzer.spinCandidates(screen).single()
+        assertEquals(3, candidate.relevanceScore)
+        assertEquals(null, candidate.left)
+    }
+
 }
