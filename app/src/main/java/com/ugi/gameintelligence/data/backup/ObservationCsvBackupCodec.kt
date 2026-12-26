@@ -9,6 +9,8 @@ import com.ugi.gameintelligence.core.domain.ObservationSource
  * regenerated on restore so an import cannot overwrite existing local rows.
  */
 object ObservationCsvBackupCodec {
+    private const val MAX_RECORDS = 10_000
+    private const val MAX_BACKUP_CHARS = 5_000_000
     private val header = listOf(
         "ugi_observations_v1",
         "id",
@@ -20,7 +22,9 @@ object ObservationCsvBackupCodec {
         "isVerified"
     )
 
-    fun encode(observations: List<GameObservation>): String = buildString {
+    fun encode(observations: List<GameObservation>): String {
+        require(observations.size <= MAX_RECORDS) { "Backup cannot contain more than 10,000 records." }
+        return buildString {
         append(header.joinToString(","))
         append('\n')
         observations.forEach { observation ->
@@ -36,10 +40,13 @@ object ObservationCsvBackupCodec {
             append(fields.joinToString(",") { escape(it) })
             append('\n')
         }
+        }
     }
 
     fun decode(csv: String): List<GameObservation> {
+        require(csv.length <= MAX_BACKUP_CHARS) { "Backup file is too large." }
         val rows = parseRows(csv)
+        require(rows.size <= MAX_RECORDS + 1) { "Backup contains too many rows." }
         require(rows.isNotEmpty() && rows.first() == header) {
             "Unsupported or invalid UGI backup header."
         }
