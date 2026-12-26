@@ -45,6 +45,7 @@ class ScreenCaptureService : Service() {
     private var imageReader: ImageReader? = null
     private var projectionCallback: MediaProjection.Callback? = null
     private val finished = AtomicBoolean(false)
+    private val frameReceived = AtomicBoolean(false)
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -107,7 +108,7 @@ class ScreenCaptureService : Service() {
 
         val callback = object : MediaProjection.Callback() {
             override fun onStop() {
-                if (!finished.get()) finishWithError("Screen capture was stopped.")
+                if (!finished.get() && !frameReceived.get()) finishWithError("Screen capture was stopped.")
             }
         }
         projectionCallback = callback
@@ -116,6 +117,10 @@ class ScreenCaptureService : Service() {
         reader.setOnImageAvailableListener({ source ->
             if (finished.get()) return@setOnImageAvailableListener
             val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
+            if (!frameReceived.compareAndSet(false, true)) {
+                image.close()
+                return@setOnImageAvailableListener
+            }
             val bitmap = try {
                 image.toBitmap()
             } catch (error: Exception) {
