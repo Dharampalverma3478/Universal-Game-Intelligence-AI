@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.ugi.gameintelligence.capture.ScreenCaptureService
 import com.ugi.gameintelligence.ocr.GameValueParser
@@ -48,8 +50,11 @@ import com.ugi.gameintelligence.core.simulation.ResamplingReport
 import com.ugi.gameintelligence.crash.CrashAnalysisEngine
 import com.ugi.gameintelligence.spin.SpinAnalysisEngine
 import com.ugi.gameintelligence.data.local.UgiDatabaseProvider
+import com.ugi.gameintelligence.data.backup.ObservationCsvBackupCodec
 import com.ugi.gameintelligence.data.repository.RoomObservationRepository
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -124,11 +129,55 @@ private fun UgiApp(
     var backtestReport by remember { mutableStateOf<WalkForwardBacktestReport?>(null) }
     var backtestGame by remember { mutableStateOf<GameType?>(null) }
     var backtestMessage by remember { mutableStateOf<String?>(null) }
+    var backupMessage by remember { mutableStateOf<String?>(null) }
     var captureMessage by remember { mutableStateOf<String?>(null) }
     var recognizedText by remember { mutableStateOf("") }
     var ocrCandidates by remember { mutableStateOf<List<Double>>(emptyList()) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val observations by repository.observeAll().collectAsState(initial = emptyList())
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                runCatching {
+                    val csv = ObservationCsvBackupCodec.encode(observations)
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { writer ->
+                            writer.write(csv)
+                        } ?: error("Could not open the selected backup file.")
+                    }
+                }.onSuccess {
+                    backupMessage = "Backup exported successfully."
+                }.onFailure {
+                    backupMessage = "Could not export backup. Please try another location."
+                }
+            }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                runCatching {
+                    val restored = withContext(Dispatchers.IO) {
+                        val csv = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                            ?: error("Could not read the selected backup file.")
+                        ObservationCsvBackupCodec.decode(csv)
+                    }
+                    require(restored.size <= 10_000) { "Backup contains too many records." }
+                    repository.addAll(restored)
+                    restored.size
+                }.onSuccess { count ->
+                    backupMessage = "Restored $count observation(s). Existing records were kept."
+                }.onFailure {
+                    backupMessage = "Backup could not be restored. Check that it is a valid UGI CSV backup."
+                }
+            }
+        }
+    }
     val parsedValue = valueText.toDoubleOrNull()
     val canSave = parsedValue != null && parsedValue.isFinite() && parsedValue >= 0.0
     val report = if (selectedGame == GameType.CRASH) {
@@ -331,6 +380,22 @@ private fun UgiApp(
                         Text("Difference range: ${"%.2f".format(checked.minimumAbsoluteError)}–${"%.2f".format(checked.maximumAbsoluteError)}")
                     }
                 }
+                Text("Local backup", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Export or restore a versioned CSV backup. Restored records are added as new entries; existing records are not overwritten.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { exportLauncher.launch("ugi-observations-backup.csv") }) {
+                        Text("Export CSV")
+                    }
+                    TextButton(onClick = {
+                        importLauncher.launch(arrayOf("text/*", "application/vnd.ms-excel"))
+                    }) {
+                        Text("Restore CSV")
+                    }
+                }
+                backupMessage?.let { Text(it, color = MaterialTheme.colorScheme.secondary) }
                 Text("Saved observations (${observations.size})", style = MaterialTheme.typography.titleMedium)
                 if (observations.isEmpty()) {
                     Text("No observations yet. Add a result above to begin.")
