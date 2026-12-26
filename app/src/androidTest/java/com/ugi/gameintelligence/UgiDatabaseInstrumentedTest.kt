@@ -67,6 +67,29 @@ class UgiDatabaseInstrumentedTest {
         assertEquals(listOf(300L, 200L, 100L), ordered.map { it.observedAtEpochMillis })
     }
 
+    @Test
+    fun gameTypeQueryReturnsOnlyMatchingObservations() = runBlocking {
+        val dao = database.observationDao()
+        dao.insert(entity(value = 2.0, timestamp = 100L))
+        dao.insert(
+            ObservationEntity(
+                gameType = "CRASH",
+                value = 3.5,
+                observedAtEpochMillis = 200L,
+                source = "SCREEN_OCR",
+                confidence = 0.8,
+                isVerified = true
+            )
+        )
+
+        val spin = dao.observeByGameType("SPIN").first()
+        val crash = dao.observeByGameType("CRASH").first()
+        assertEquals(1, spin.size)
+        assertEquals(2.0, spin.single().value, 0.0)
+        assertEquals(1, crash.size)
+        assertEquals(3.5, crash.single().value, 0.0)
+    }
+
     private fun entity(value: Double, timestamp: Long) = ObservationEntity(
         gameType = "SPIN",
         value = value,
