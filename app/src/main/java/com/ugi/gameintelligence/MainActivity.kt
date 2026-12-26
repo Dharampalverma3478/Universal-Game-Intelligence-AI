@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +37,9 @@ import com.ugi.gameintelligence.spin.SpinAnalysisEngine
 import com.ugi.gameintelligence.data.local.UgiDatabaseProvider
 import com.ugi.gameintelligence.data.repository.RoomObservationRepository
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,6 +55,7 @@ private fun UgiApp(repository: RoomObservationRepository) {
     var selectedGame by remember { mutableStateOf(GameType.CRASH) }
     var valueText by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
+    var pendingDelete by remember { mutableStateOf<GameObservation?>(null) }
     val scope = rememberCoroutineScope()
     val observations by repository.observeAll().collectAsState(initial = emptyList())
     val parsedValue = valueText.toDoubleOrNull()
@@ -127,19 +133,56 @@ private fun UgiApp(repository: RoomObservationRepository) {
                 if (observations.isEmpty()) {
                     Text("No observations yet. Add a result above to begin.")
                 } else {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(observations, key = { "${it.gameType}-${it.observedAtEpochMillis}-${it.value}" }) { item ->
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(observations, key = { it.id }) { item ->
                             Card(modifier = Modifier.fillMaxWidth()) {
                                 Column(modifier = Modifier.padding(12.dp)) {
                                     Text("${item.gameType.name}: ${item.value}", style = MaterialTheme.typography.titleMedium)
-                                    Text("Recorded ${item.observedAtEpochMillis}")
+                                    Text(
+                                        "Recorded " + SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault())
+                                            .format(Date(item.observedAtEpochMillis))
+                                    )
                                     Text(if (item.isVerified) "Manually entered" else "Unverified")
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                        TextButton(onClick = { pendingDelete = item }) {
+                                            Text("Delete")
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+        }
+        pendingDelete?.let { item ->
+            AlertDialog(
+                onDismissRequest = { pendingDelete = null },
+                title = { Text("Delete observation?") },
+                text = { Text("This will permanently remove the recorded ${item.gameType.name} value ${item.value} from this device.") },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            pendingDelete = null
+                            scope.launch {
+                                runCatching { repository.delete(item.id) }
+                                    .onSuccess { message = "Observation deleted." }
+                                    .onFailure { message = "Could not delete observation. Please try again." }
+                            }
+                        }
+                    ) {
+                        Text("Delete")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingDelete = null }) {
+                        Text("Cancel")
+                    }
+                }
+            )
         }
     }
 }
