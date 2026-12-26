@@ -5,8 +5,8 @@ package com.ugi.gameintelligence.ocr
  * is stored as an observation.
  */
 object GameValueParser {
-    private val crashMultiplier = Regex("""(?i)(?<![\w.])(\d+(?:[.,]\d+)?)\s*x\b""")
-    private val numericToken = Regex("""(?<![\w.])\d+(?:[.,]\d+)?(?![\w.])""")
+    private val crashMultiplier = Regex("""(?i)(?<![\w.+-])(\d+(?:[.,]\d+)?)\s*x\b""")
+    private val numericToken = Regex("""(?<![\w.+-])\d+(?:[.,]\d+)?(?![\w.])""")
 
     fun crashCandidates(text: String): List<Double> =
         crashMultiplier.findAll(text)
