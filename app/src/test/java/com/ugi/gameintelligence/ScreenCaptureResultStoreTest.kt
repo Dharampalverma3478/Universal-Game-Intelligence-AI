@@ -2,17 +2,25 @@ package com.ugi.gameintelligence
 
 import com.ugi.gameintelligence.capture.ScreenCaptureResult
 import com.ugi.gameintelligence.capture.ScreenCaptureResultStore
+import com.ugi.gameintelligence.ocr.RecognizedScreenText
+import com.ugi.gameintelligence.ocr.RecognizedTextLine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ScreenCaptureResultStoreTest {
     @Test
-    fun publishesCompletedCaptureForAnyActiveCollector() {
+    fun publishesStructuredCaptureForAnyActiveCollector() {
         ScreenCaptureResultStore.clear()
-        val expected = ScreenCaptureResult("Result 2.5x", null)
+        val recognized = RecognizedScreenText(
+            text = "Result 2.5x",
+            imageWidth = 1080,
+            imageHeight = 2400,
+            lines = listOf(RecognizedTextLine("Result 2.5x", 100, 800, 500, 860))
+        )
+        val expected = ScreenCaptureResult(recognized, null)
 
-        ScreenCaptureResultStore.publish(expected.text, expected.error)
+        ScreenCaptureResultStore.publish(expected.recognized, expected.error)
 
         assertEquals(expected, ScreenCaptureResultStore.result.value)
         ScreenCaptureResultStore.clear()
@@ -33,7 +41,10 @@ class ScreenCaptureResultStoreTest {
 
     @Test
     fun clearRemovesThePreviousOneShotResult() {
-        ScreenCaptureResultStore.publish("old text", null)
+        ScreenCaptureResultStore.publish(
+            RecognizedScreenText("old text", 10, 10, emptyList()),
+            null
+        )
 
         ScreenCaptureResultStore.clear()
 
