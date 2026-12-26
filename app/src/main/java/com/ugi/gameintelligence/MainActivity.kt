@@ -53,6 +53,7 @@ import com.ugi.gameintelligence.crash.CrashAnalysisEngine
 import com.ugi.gameintelligence.spin.SpinAnalysisEngine
 import com.ugi.gameintelligence.data.local.UgiDatabaseProvider
 import com.ugi.gameintelligence.data.backup.ObservationCsvBackupCodec
+import com.ugi.gameintelligence.data.backup.ObservationRestoreDeduplicator
 import com.ugi.gameintelligence.data.repository.RoomObservationRepository
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -191,10 +192,11 @@ private fun UgiApp(
                         ObservationCsvBackupCodec.decode(csv)
                     }
                     require(restored.size <= 10_000) { "Backup contains too many records." }
-                    repository.addAll(restored)
-                    restored.size
+                    val newRecords = ObservationRestoreDeduplicator.onlyNew(restored, observations)
+                    if (newRecords.isNotEmpty()) repository.addAll(newRecords)
+                    newRecords.size
                 }.onSuccess { count ->
-                    backupMessage = "Restored $count observation(s). Existing records were kept."
+                    backupMessage = "Restored $count new observation(s). Exact duplicates were skipped; existing records were kept."
                 }.onFailure {
                     backupMessage = "Backup could not be restored. Check that it is a valid UGI CSV backup."
                 }
