@@ -30,4 +30,28 @@ class GameValueParserTest {
     fun ignoresNegativeAndNonFiniteValues() {
         assertEquals(emptyList<Double>(), GameValueParser.spinCandidates("-3 NaN Infinity"))
     }
+
+    @Test
+    fun parsesSpinDecimalCommaAndPreservesReadingOrder() {
+        assertEquals(
+            listOf(3.5, 4.25, 9.0),
+            GameValueParser.spinCandidates("First 3,5; second 4.25; third 9")
+        )
+    }
+
+    @Test
+    fun doesNotExtractDigitsEmbeddedInWordsOrSignedValues() {
+        assertEquals(
+            listOf(8.0),
+            GameValueParser.spinCandidates("v2 build 1.5 score -3.5 bonus +6.0 result 8")
+        )
+    }
+
+    @Test
+    fun ignoresMalformedCrashMultiplierTokens() {
+        assertEquals(
+            listOf(2.0),
+            GameValueParser.crashCandidates("bad 1..5x signed -4x valid 2x")
+        )
+    }
 }
