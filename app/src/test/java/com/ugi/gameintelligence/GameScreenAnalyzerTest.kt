@@ -58,7 +58,7 @@ class GameScreenAnalyzerTest {
     @Test
     fun structuredSpinCandidatesRetainBoundsAndRankResultContextAboveAccountNumbers() {
         val screen = com.ugi.gameintelligence.ocr.RecognizedScreenText(
-            text = "Balance 500\\nWinning result 7\\nRound ID 20261226",
+            text = "Balance 500\nWinning result 7\nRound ID 20261226",
             imageWidth = 1000,
             imageHeight = 2000,
             lines = listOf(
