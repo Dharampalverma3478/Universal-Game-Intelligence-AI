@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import com.ugi.gameintelligence.core.domain.GameObservation
 import com.ugi.gameintelligence.core.domain.GameType
 import com.ugi.gameintelligence.core.domain.ObservationSource
+import com.ugi.gameintelligence.crash.CrashAnalysisEngine
+import com.ugi.gameintelligence.spin.SpinAnalysisEngine
 import com.ugi.gameintelligence.data.local.UgiDatabaseProvider
 import com.ugi.gameintelligence.data.repository.RoomObservationRepository
 import kotlinx.coroutines.launch
@@ -52,6 +54,11 @@ private fun UgiApp(repository: RoomObservationRepository) {
     val observations by repository.observeAll().collectAsState(initial = emptyList())
     val parsedValue = valueText.toDoubleOrNull()
     val canSave = parsedValue != null && parsedValue.isFinite() && parsedValue >= 0.0
+    val report = if (selectedGame == GameType.CRASH) {
+        CrashAnalysisEngine.analyze(observations)
+    } else {
+        SpinAnalysisEngine.analyze(observations)
+    }
 
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -105,6 +112,17 @@ private fun UgiApp(repository: RoomObservationRepository) {
                     Text("Save observation")
                 }
                 message?.let { Text(it, color = MaterialTheme.colorScheme.secondary) }
+                Text("${selectedGame.name} historical summary", style = MaterialTheme.typography.titleMedium)
+                val stats = report.statistics
+                if (stats == null) {
+                    Text("Add observations to see descriptive statistics.")
+                } else {
+                    Text("Count: ${stats.count}  •  Average: ${"%.2f".format(stats.mean)}")
+                    Text("Median: ${"%.2f".format(stats.median)}  •  Range: ${stats.minimum}–${stats.maximum}")
+                    stats.sampleStandardDeviation?.let {
+                        Text("Sample standard deviation: ${"%.2f".format(it)}")
+                    }
+                }
                 Text("Saved observations (${observations.size})", style = MaterialTheme.typography.titleMedium)
                 if (observations.isEmpty()) {
                     Text("No observations yet. Add a result above to begin.")
