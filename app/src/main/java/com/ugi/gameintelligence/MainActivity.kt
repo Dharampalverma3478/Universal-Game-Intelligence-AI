@@ -29,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,24 +62,14 @@ import java.util.Date
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
-    private var pendingCaptureCallback: ((String?, String?) -> Unit)? = null
-
     private val screenCaptureLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         val consentData = result.data
         if (result.resultCode != Activity.RESULT_OK || consentData == null) {
-            val callback = pendingCaptureCallback
-            pendingCaptureCallback = null
-            callback?.invoke(null, "Screen capture permission was not granted.")
+            ScreenCaptureResultStore.publish(null, "Screen capture permission was not granted.")
         } else {
-            ScreenCaptureService.resultCallback = { text, error ->
-                runOnUiThread {
-                    val callback = pendingCaptureCallback
-                    pendingCaptureCallback = null
-                    callback?.invoke(text, error)
-                }
-            }
+            ScreenCaptureService.resultCallback = ScreenCaptureResultStore::publish
             val serviceIntent = Intent(this, ScreenCaptureService::class.java).apply {
                 putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, result.resultCode)
                 putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, consentData)
@@ -90,16 +81,17 @@ class MainActivity : ComponentActivity() {
                     startService(serviceIntent)
                 }
             } catch (error: Exception) {
-                val callback = pendingCaptureCallback
-                pendingCaptureCallback = null
                 ScreenCaptureService.resultCallback = null
-                callback?.invoke(null, error.message ?: "Could not start screen analysis.")
+                ScreenCaptureResultStore.publish(
+                    null,
+                    error.message ?: "Could not start screen analysis."
+                )
             }
         }
     }
 
-    private fun requestScreenCapture(callback: (String?, String?) -> Unit) {
-        pendingCaptureCallback = callback
+    private fun requestScreenCapture() {
+        ScreenCaptureResultStore.clear()
         val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         screenCaptureLauncher.launch(manager.createScreenCaptureIntent())
     }
@@ -115,7 +107,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun UgiApp(
     repository: RoomObservationRepository,
-    onRequestCapture: ((String?, String?) -> Unit) -> Unit
+    onRequestCapture: () -> Unit
 ) {
     var selectedGame by remember { mutableStateOf(GameType.CRASH) }
     var valueText by remember { mutableStateOf("") }
@@ -134,6 +126,33 @@ private fun UgiApp(
     var captureMessage by remember { mutableStateOf<String?>(null) }
     var recognizedText by remember { mutableStateOf("") }
     var ocrCandidates by remember { mutableStateOf<List<Double>>(emptyList()) }
+    val captureResult by ScreenCaptureResultStore.result.collectAsState()
+    LaunchedEffect(captureResult) {
+        val result = captureResult ?: return@LaunchedEffect
+        isCapturing = false
+        if (result.error != null) {
+            captureMessage = result.error
+            recognizedText = ""
+            ocrCandidates = emptyList()
+        } else {
+            recognizedText = result.text.orEmpty()
+            ocrCandidates = if (selectedGame == GameType.CRASH) {
+                GameValueParser.crashCandidates(recognizedText)
+            } else {
+                GameValueParser.spinCandidates(recognizedText)
+            }
+            if (ocrCandidates.size == 1) {
+                valueText = ocrCandidates.first().toString()
+                valueSource = ObservationSource.SCREEN_OCR
+            }
+            captureMessage = if (ocrCandidates.isEmpty()) {
+                "No matching number found. You can enter the value manually."
+            } else {
+                "Found ${ocrCandidates.size} candidate(s). Review and select the correct value."
+            }
+        }
+        ScreenCaptureResultStore.clear()
+    }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val observations by repository.observeAll().collectAsState(initial = emptyList())
@@ -217,30 +236,7 @@ private fun UgiApp(
                     onClick = {
                         isCapturing = true
                         captureMessage = "Waiting for Android screen-capture permission."
-                        onRequestCapture { text, error ->
-                            isCapturing = false
-                            if (error != null) {
-                                captureMessage = error
-                                recognizedText = ""
-                                ocrCandidates = emptyList()
-                            } else {
-                                recognizedText = text.orEmpty()
-                                ocrCandidates = if (selectedGame == GameType.CRASH) {
-                                    GameValueParser.crashCandidates(recognizedText)
-                                } else {
-                                    GameValueParser.spinCandidates(recognizedText)
-                                }
-                                if (ocrCandidates.size == 1) {
-                                    valueText = ocrCandidates.first().toString()
-                                    valueSource = ObservationSource.SCREEN_OCR
-                                }
-                                captureMessage = if (ocrCandidates.isEmpty()) {
-                                    "No matching number found. You can enter the value manually."
-                                } else {
-                                    "Found ${ocrCandidates.size} candidate(s). Review and select the correct value."
-                                }
-                            }
-                        }
+                        onRequestCapture()
                     },
                     enabled = !isCapturing,
                     modifier = Modifier.fillMaxWidth()
