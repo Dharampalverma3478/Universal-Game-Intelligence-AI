@@ -23,8 +23,8 @@ Last updated: 2026-12-26
 - [x] On-device ML Kit Latin text recognition.
 - [x] Conservative Crash multiplier and Spin numeric candidate parsers.
 - [x] OCR candidates are reviewable; user must manually save observations.
-- [ ] Latest capture/OCR integration CI build and unit tests.
-- [ ] Physical-device permission, capture, rotation and lifecycle verification.
+- [x] Latest capture/OCR integration CI build and unit tests (GitHub Actions run #49, all steps successful).
+- [ ] Physical-device permission, capture, rotation and lifecycle verification (requires an Android handset test).
 - [ ] Synthetic OCR fixture coverage and ambiguity handling.
 
 ## Not implemented yet
@@ -36,12 +36,12 @@ Last updated: 2026-12-26
 
 ## Verification
 - Earlier CI builds verified the Room-backed manual history and parser changes.
-- The latest one-shot capture/OCR integration is awaiting CI verification.
+- Latest capture/OCR integration CI run #49 passed: unit tests, debug APK assembly and artifact upload. This verifies compilation and unit tests, not real-device capture.
 - A successful CI build does not replace physical-device testing.
 - Do not claim game outcome prediction or hidden RNG discovery.
 
 ## Next actions
-1. Verify the latest capture/OCR CI build and fix any concrete build/test failures.
-2. Test Android permission grant/deny, one-frame capture, timeout and stop lifecycle on a physical device.
-3. Add synthetic OCR fixtures and stronger parser tests.
+1. Add synthetic OCR fixtures and parser ambiguity tests.
+2. Test Android permission grant/deny, one-frame capture, timeout, app rotation and service interruption on a physical device.
+3. Add Room migration and export/restore tests.
 4. Continue with symbol/layout recognition only after capture is verified.
