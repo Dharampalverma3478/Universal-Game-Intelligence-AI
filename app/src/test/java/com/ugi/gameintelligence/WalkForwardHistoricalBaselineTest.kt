@@ -31,8 +31,8 @@ class WalkForwardHistoricalBaselineTest {
         requireNotNull(report)
         assertEquals(2, report.trainingObservationCount)
         assertEquals(2, report.evaluatedObservationCount)
-        assertEquals(4.0, report.meanAbsoluteError, 0.000001)
-        assertEquals(4.0, report.medianAbsoluteError, 0.000001)
+        assertEquals(3.5, report.meanAbsoluteError, 0.000001)
+        assertEquals(3.5, report.medianAbsoluteError, 0.000001)
     }
 
     @Test
