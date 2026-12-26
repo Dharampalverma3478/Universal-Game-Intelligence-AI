@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.ugi.gameintelligence.capture.ScreenCaptureService
 import com.ugi.gameintelligence.capture.ScreenCaptureResultStore
 import com.ugi.gameintelligence.ocr.GameValueParser
+import com.ugi.gameintelligence.ocr.GameValueCandidate
 import com.ugi.gameintelligence.core.domain.GameObservation
 import com.ugi.gameintelligence.core.backtesting.WalkForwardHistoricalBaseline
 import com.ugi.gameintelligence.core.backtesting.WalkForwardBacktestReport
@@ -127,7 +128,7 @@ private fun UgiApp(
     var backupMessage by remember { mutableStateOf<String?>(null) }
     var captureMessage by remember { mutableStateOf<String?>(null) }
     var recognizedText by remember { mutableStateOf("") }
-    var ocrCandidates by remember { mutableStateOf<List<Double>>(emptyList()) }
+    var ocrCandidates by remember { mutableStateOf<List<GameValueCandidate>>(emptyList()) }
     val captureResult by ScreenCaptureResultStore.result.collectAsState()
     LaunchedEffect(captureResult) {
         val result = captureResult ?: return@LaunchedEffect
@@ -137,14 +138,17 @@ private fun UgiApp(
             recognizedText = ""
             ocrCandidates = emptyList()
         } else {
-            recognizedText = result.text.orEmpty()
-            ocrCandidates = if (selectedGame == GameType.CRASH) {
-                GameValueParser.crashCandidates(recognizedText)
+            val recognized = result.recognized
+            recognizedText = recognized?.text.orEmpty()
+            ocrCandidates = if (recognized == null) {
+                emptyList()
+            } else if (selectedGame == GameType.CRASH) {
+                GameValueParser.crashCandidates(recognized)
             } else {
-                GameValueParser.spinCandidates(recognizedText)
-            }
+                GameValueParser.spinCandidates(recognized)
+            }.sortedByDescending { it.relevanceScore }
             if (ocrCandidates.size == 1) {
-                valueText = ocrCandidates.first().toString()
+                valueText = ocrCandidates.first().value.toString()
                 valueSource = ObservationSource.SCREEN_OCR
             }
             captureMessage = if (ocrCandidates.isEmpty()) {
