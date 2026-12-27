@@ -46,6 +46,17 @@ jobs:
             gradle --no-daemon assembleDebug assembleDebugAndroidTest
           fi
 
+      # Hosted Ubuntu images contain unrelated SDK/toolchains that consume
+      # several GB. The API 35 AVD needs ~7.4 GB for its userdata image;
+      # reclaim runner disk before creating it, without touching Android SDK
+      # platform-tools, emulator binaries, or the API 35 system image.
+      - name: Reclaim unused runner disk space
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          sudo rm -rf /usr/local/lib/android/sdk/ndk /usr/local/lib/android/sdk/cmake
+          df -h /
+
       - name: Run Room and Compose tests on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
