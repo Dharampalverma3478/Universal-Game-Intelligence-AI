@@ -33,10 +33,10 @@ object GameScreenAnalyzer {
         """(?<![\p{L}\p{N}_.+-])\d+(?:[.,]\d+)?(?![\p{L}\p{N}.])"""
     )
     private val positiveContext = Regex(
-        """(?i)\b(result|winning|winner|outcome|multiplier|crash|landed|number|spin|payout)\b"""
+        """(?i)\b(result|winning|winner|outcome|multiplier|crash|landed|number|spin|payout)\b|परिणाम|जीत|विजेता|गुणक|क्रैश|संख्या|स्पिन|भुगतान"""
     )
     private val negativeContext = Regex(
-        """(?i)\b(balance|wallet|bet|stake|deposit|withdraw|round\s*(?:id|no\.?|number)|id|coins?|credits?|history|total)\b"""
+        """(?i)\b(balance|wallet|bet|stake|deposit|withdraw|round\s*(?:id|no\.?|number)|id|coins?|credits?|history|total)\b|बैलेंस|वॉलेट|दांव|जमा|निकासी|राउंड|आईडी|सिक्के|क्रेडिट|इतिहास|कुल"""
     )
 
     fun crashCandidates(text: String): List<GameValueCandidate> =
