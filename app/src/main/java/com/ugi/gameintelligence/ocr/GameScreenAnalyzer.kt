@@ -68,7 +68,7 @@ object GameScreenAnalyzer {
         lines.forEachIndexed { lineIndex, recognizedLine ->
             val originalLine = recognizedLine.text
             // OCR engines may render the multiplier suffix as a multiplication sign.
-            val line = originalLine.replace('×', 'x')
+            val line = normalizeDevanagariDigits(originalLine.replace('×', 'x'))
             val positive = positiveContext.findAll(originalLine).map { it.value.lowercase() }.distinct().toList()
             val negative = negativeContext.findAll(originalLine).map { it.value.lowercase() }.distinct().toList()
             // Some games render a label and its value on separate OCR lines. Use
