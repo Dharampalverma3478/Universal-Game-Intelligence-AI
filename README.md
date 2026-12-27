@@ -29,8 +29,9 @@ Requirements: Android Studio with JDK 17 and Android SDK 35.
 The CI workflow currently provisions Gradle 8.11.1 and runs:
 
 ```bash
-gradle testDebugUnitTest
-gradle assembleDebug
+./gradlew testDebugUnitTest
+./gradlew assembleDebug
+./gradlew assembleRelease
 ```
 
 A Gradle 8.11.1 Wrapper is checked into the repository. Use `./gradlew` (or `gradlew.bat` on Windows) for reproducible builds.
