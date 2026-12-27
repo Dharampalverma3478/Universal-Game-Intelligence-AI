@@ -6,9 +6,9 @@ An Android research and practice assistant for recording and reviewing user-auth
 
 The app includes local Room-backed observation history, manual entry and deletion, descriptive Crash/Spin statistics, historical resampling demonstrations, chronological walk-forward baseline checks, and CSV backup/restore with duplicate protection.
 
-The one-shot screen analysis flow uses Android MediaProjection consent and on-device ML Kit Latin OCR. It retains OCR line geometry and ranks extracted Crash multipliers or Spin numbers using simple context, adjacent-label and screen-position heuristics. OCR suggestions are never silently saved: the user must review a candidate and explicitly save it. These heuristics are not proof of a correct game result and are not a prediction engine.
+The one-shot screen analysis flow uses Android MediaProjection consent and on-device ML Kit Latin and Devanagari OCR (bundled models). It retains OCR line geometry and ranks extracted Crash multipliers or Spin numbers using simple context, adjacent-label and screen-position heuristics. OCR suggestions are never silently saved: the user must review a candidate and explicitly save it. These heuristics are not proof of a correct game result and are not a prediction engine.
 
-GitHub Actions run #109 passed unit tests, debug APK assembly and artifact upload. New adjacent-label OCR tests and ranking changes are being verified by the latest CI run. See [Development Status](DEVELOPMENT_STATUS.md) for the precise milestone and release blockers.
+GitHub Actions runs verify unit tests and debug APK assembly. Room and Compose instrumentation tests run separately on an Android emulator; see the current workflow results before treating a build as release-ready. See [Development Status](DEVELOPMENT_STATUS.md) for the precise milestone and release blockers.
 
 ## Privacy and safety principles
 
@@ -33,7 +33,7 @@ gradle testDebugUnitTest
 gradle assembleDebug
 ```
 
-A checked-in Gradle Wrapper is still pending. Until it is added, use Android Studio's Gradle tooling or install Gradle 8.11.1.
+A Gradle 8.11.1 Wrapper is checked into the repository. Use `./gradlew` (or `gradlew.bat` on Windows) for reproducible builds.
 
 ## Package
 
