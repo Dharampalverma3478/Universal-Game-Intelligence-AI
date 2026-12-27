@@ -443,7 +443,7 @@ private fun UgiApp(
                                     Text("${if (item.source == ObservationSource.SCREEN_OCR) "Screen OCR" else "Manual entry"} • ${if (item.isVerified) "Reviewed" else "Unverified"}")
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                         TextButton(onClick = { pendingDelete = item }) {
-                                            Text("Delete")
+                                            Text("Delete ${item.gameType.name} ${item.value}")
                                         }
                                     }
                                 }
