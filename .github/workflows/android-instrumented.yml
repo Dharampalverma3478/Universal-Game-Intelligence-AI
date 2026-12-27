@@ -49,7 +49,7 @@ jobs:
       # Hosted Ubuntu images contain unrelated SDK/toolchains that consume
       # several GB. The API 34 AVD uses a smaller, more stable system image on hosted runners;
       # reclaim runner disk before creating it, without touching Android SDK
-      # platform-tools, emulator binaries, or the API 35 system image.
+      # platform-tools, emulator binaries, or the API 34 system image.
       - name: Reclaim unused runner disk space
         run: |
           set -eu
