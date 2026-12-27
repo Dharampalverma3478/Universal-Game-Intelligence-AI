@@ -2,9 +2,10 @@
 
 ## CI and code quality
 - [ ] Latest main-branch CI run completes successfully (unit tests, debug APK assembly and artifact upload).
-- [ ] Add a checked-in Gradle Wrapper and verify clean checkout build.
+- [ ] Generate and check in the Gradle Wrapper through the new bootstrap workflow; verify a clean wrapper-based build.
 - [ ] Review dependency vulnerabilities and update policy.
-- [ ] Add Room instrumentation/migration and Compose UI tests.
+- [x] Implement Room instrumentation tests for CRUD, ordering, game-type filtering and persistence, plus Compose UI smoke/mode-switch tests (CI verification pending).
+- [ ] Add Room migration tests when a future schema version introduces a migration.
 - [ ] Review error handling, lifecycle cleanup and large-history performance.
 
 ## Physical-device verification

@@ -1,8 +1,8 @@
 package com.ugi.gameintelligence
 
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import org.junit.Rule
 import org.junit.Test
 
@@ -20,5 +20,13 @@ class MainActivityUiTest {
         ).assertExists()
         composeRule.onNodeWithText("Export CSV").assertExists()
         composeRule.onNodeWithText("Restore CSV").assertExists()
+    }
+    @Test
+    fun changingGameModeUpdatesTheEntryLabel() {
+        composeRule.onNodeWithText("SPIN").performClick()
+        composeRule.onNodeWithText("Spin result (number)").assertExists()
+
+        composeRule.onNodeWithText("CRASH").performClick()
+        composeRule.onNodeWithText("Crash multiplier").assertExists()
     }
 }

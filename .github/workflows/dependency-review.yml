@@ -9,6 +9,8 @@ permissions:
 
 jobs:
   dependency-review:
+    # GitHub's dependency-review API is unavailable for private repositories without Advanced Security.
+    if: ${{ github.event.repository.private == false }}
     name: Check dependency changes for known vulnerabilities
     runs-on: ubuntu-latest
     steps:

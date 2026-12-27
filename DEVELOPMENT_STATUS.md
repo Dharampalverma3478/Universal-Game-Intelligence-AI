@@ -7,8 +7,9 @@ Last updated: 2026-12-26
 - [x] Architecture, privacy, database and testing documents.
 - [x] Source repository created and code pushed to GitHub.
 - [x] Android CI workflow configured.
-- [ ] Dependency vulnerability review.
-- [ ] Checked-in Gradle Wrapper (CI currently provisions Gradle 8.11.1 directly).
+- [x] Dependabot weekly Gradle and GitHub Actions version updates are configured.
+- [ ] GitHub dependency review is unavailable on this private repository without GitHub Advanced Security; the workflow now skips instead of failing. Review dependency versions/alerts before release.
+- [ ] Checked-in Gradle Wrapper; an automated bootstrap workflow now generates it, verifies a clean build, and commits the wrapper files to `main`.
 
 ## Milestone 1 — Local Observation and Analysis
 - [x] Kotlin Android application entry point with Jetpack Compose and Material 3.
@@ -49,7 +50,8 @@ Last updated: 2026-12-26
 - [x] Backup size and record-count limits.
 - [x] Exact duplicate detection against existing records and within an imported backup.
 - [x] Unit tests for codec, bounded reads, duplicate handling and capture-result storage.
-- [ ] Room migration and restore-on-existing-data instrumentation tests.
+- [x] Room instrumentation tests cover insert/observe/delete, newest-first ordering, game-type filtering and persistence after closing/reopening the database.
+- [ ] Room migration tests when a schema migration is introduced; the current database is version 1 and has no prior schema to migrate from.
 - [ ] Physical-device document-provider testing.
 
 ## Not implemented yet
@@ -57,7 +59,6 @@ Last updated: 2026-12-26
 - Multilingual OCR beyond the currently configured ML Kit Latin recognizer.
 - AI provider integrations (optional; not required for the offline core).
 - Release signing, accessibility review and Play Store preparation.
-- Automated UI/instrumentation test suite.
 
 ## Verification
 - GitHub Actions run #109 passed unit tests, debug APK assembly and artifact upload for commit `a47a692`.
@@ -68,9 +69,9 @@ Last updated: 2026-12-26
 - OCR context and position scores are heuristics only. They do not establish that a detected number is the true game outcome; manual review remains required.
 
 ## Next actions
-1. Complete CI verification for the latest OCR changes and keep the repository status aligned with verified results.
-2. Add/verify a checked-in Gradle Wrapper and review dependency/security configuration.
-3. Add Room migration/instrumentation and UI tests.
+1. Merge the current quality-hardening changes only after Android CI and emulator instrumentation tests pass.
+2. Verify the Gradle Wrapper bootstrap workflow generates and commits the wrapper, then confirm a clean wrapper-based build.
+3. Review any Dependabot/dependency-review alerts and complete the accessibility, privacy and large-history checks.
 4. Perform physical-device capture, rotation, lifecycle and document-provider tests.
 5. Evaluate broader visual/symbol recognition only after the capture pipeline is verified on supported devices.
-6. Complete accessibility, privacy and release-signing review before any production release.
+6. Complete release signing and Play Store preparation; signing credentials must be supplied securely by the app owner.

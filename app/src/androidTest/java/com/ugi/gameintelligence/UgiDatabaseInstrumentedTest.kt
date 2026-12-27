@@ -90,6 +90,33 @@ class UgiDatabaseInstrumentedTest {
         assertEquals(3.5, crash.single().value, 0.0)
     }
 
+    @Test
+    fun observationsSurviveDatabaseReopen() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val databaseName = "ugi-persistence-instrumented-test"
+        context.deleteDatabase(databaseName)
+
+        val firstOpen = Room.databaseBuilder(context, UgiDatabase::class.java, databaseName).build()
+        try {
+            runBlocking {
+                firstOpen.observationDao().insert(entity(value = 4.2, timestamp = 500L))
+            }
+        } finally {
+            firstOpen.close()
+        }
+
+        val secondOpen = Room.databaseBuilder(context, UgiDatabase::class.java, databaseName).build()
+        try {
+            val restored = runBlocking { secondOpen.observationDao().observeAll().first() }
+            assertEquals(1, restored.size)
+            assertEquals(4.2, restored.single().value, 0.0)
+            assertEquals(500L, restored.single().observedAtEpochMillis)
+        } finally {
+            secondOpen.close()
+            context.deleteDatabase(databaseName)
+        }
+    }
+
     private fun entity(value: Double, timestamp: Long) = ObservationEntity(
         gameType = "SPIN",
         value = value,
