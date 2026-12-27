@@ -69,42 +69,4 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: |
-            set -eu
-
-            adb wait-for-device
-            for attempt in $(seq 1 180); do
-              booted="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
-              if [ "$booted" = "1" ]; then
-                break
-              fi
-              sleep 2
-            done
-            if [ "${booted:-}" != "1" ]; then
-              echo "Emulator did not finish booting."
-              exit 1
-            fi
-
-            # Install with the adb client directly. Gradle's UTP/ddmlib
-            # installer intermittently mis-detects the API level on this
-            # software-rendered hosted emulator and rejects split installs
-            # before any instrumentation test is launched.
-            adb shell pm list packages >/dev/null
-            adb install --no-streaming -r app/build/outputs/apk/debug/app-debug.apk
-            adb install --no-streaming -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-
-            set +e
-            instrumentation_output="$(adb shell am instrument -w -r com.ugi.gameintelligence.test/androidx.test.runner.AndroidJUnitRunner 2>&1)"
-            instrumentation_status=$?
-            set -e
-            printf '%s\n' "$instrumentation_output"
-
-            if [ "$instrumentation_status" -ne 0 ] || ! printf '%s\n' "$instrumentation_output" | grep -q 'INSTRUMENTATION_CODE: 0'; then
-              echo "Instrumentation tests did not finish successfully."
-              exit 1
-            fi
-
-            if ! printf '%s\n' "$instrumentation_output" | grep -Eq 'OK \([1-9][0-9]* tests?\)'; then
-              echo "No executed instrumentation tests were reported."
-              exit 1
-            fi
+          script: bash scripts/ci/run-instrumented-tests.sh
