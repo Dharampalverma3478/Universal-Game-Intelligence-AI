@@ -2,6 +2,7 @@ package com.ugi.gameintelligence
 
 import com.ugi.gameintelligence.ocr.RecognizedScreenText
 import com.ugi.gameintelligence.ocr.RecognizedTextLine
+import com.ugi.gameintelligence.ocr.GameScreenAnalyzer
 import com.ugi.gameintelligence.ocr.mergeRecognizedScreenText
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -30,6 +31,8 @@ class RecognizedScreenTextMergeTest {
         assertEquals(420, merged.lines[1].top)
         assertEquals(1080, merged.imageWidth)
         assertEquals(1920, merged.imageHeight)
+        assertEquals(2.5, GameScreenAnalyzer.crashCandidates(merged).single().value, 0.0)
+        assertEquals(7.0, GameScreenAnalyzer.spinCandidates(merged).single().value, 0.0)
     }
 
     @Test
