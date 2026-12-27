@@ -137,4 +137,15 @@ class GameScreenAnalyzerTest {
         assertEquals(null, candidate.left)
     }
 
+    @Test
+    fun normalizesDevanagariDigitsAndUsesHindiResultContext() {
+        val spin = GameScreenAnalyzer.spinCandidates("परिणाम\\n७").single()
+        assertEquals(7.0, spin.value, 0.0)
+        assertTrue(spin.contextHints.contains("near:परिणाम"))
+
+        val crash = GameScreenAnalyzer.crashCandidates("विजेता २.५x").single()
+        assertEquals(2.5, crash.value, 0.0)
+        assertTrue(crash.contextHints.contains("विजेता"))
+    }
+
 }
