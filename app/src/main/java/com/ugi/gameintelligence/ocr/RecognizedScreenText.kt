@@ -18,3 +18,28 @@ data class RecognizedScreenText(
     val imageHeight: Int,
     val lines: List<RecognizedTextLine>
 )
+
+/**
+ * Combines independent script recognizers while preserving geometry.
+ * Exact duplicate line observations are removed; repeated values at different
+ * screen positions remain separate candidates.
+ */
+internal fun mergeRecognizedScreenText(
+    results: List<RecognizedScreenText>,
+    imageWidth: Int,
+    imageHeight: Int
+): RecognizedScreenText {
+    val mergedLines = results
+        .flatMap { it.lines }
+        .distinct()
+        .sortedWith(
+            compareBy<RecognizedTextLine> { it.top ?: Int.MAX_VALUE }
+                .thenBy { it.left ?: Int.MAX_VALUE }
+        )
+    return RecognizedScreenText(
+        text = mergedLines.joinToString("\n") { it.text },
+        imageWidth = imageWidth,
+        imageHeight = imageHeight,
+        lines = mergedLines
+    )
+}
