@@ -47,7 +47,7 @@ jobs:
           fi
 
       # Hosted Ubuntu images contain unrelated SDK/toolchains that consume
-      # several GB. The API 35 AVD needs ~7.4 GB for its userdata image;
+      # several GB. The API 34 AVD uses a smaller, more stable system image on hosted runners;
       # reclaim runner disk before creating it, without touching Android SDK
       # platform-tools, emulator binaries, or the API 35 system image.
       - name: Reclaim unused runner disk space
@@ -60,15 +60,25 @@ jobs:
       - name: Run Room and Compose tests on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 34
           target: google_apis
           arch: x86_64
           profile: pixel_2
           # Keep the emulator data partition small enough for hosted-runner free space.
           disk-size: 2G
-          # API 35 emulator boot has taken over 11 minutes on hosted runners.
+          # API 34 is used here to reduce software-emulation boot time while keeping the app targetSdk at 35.
           emulator-boot-timeout: 1200
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: bash scripts/ci/run-instrumented-tests.sh
+      - name: Collect emulator diagnostics on failure
+        if: failure()
+        run: |
+          set +e
+          echo "=== ADB devices ==="
+          adb devices -l
+          echo "=== Emulator properties ==="
+          adb shell getprop
+          echo "=== Android error and fatal logs ==="
+          adb logcat -d -b all -v threadtime | grep -Ei 'FATAL EXCEPTION|Fatal signal|system_server|watchdog|lowmemorykiller|Out of memory|Broken pipe|crash' | tail -n 250
