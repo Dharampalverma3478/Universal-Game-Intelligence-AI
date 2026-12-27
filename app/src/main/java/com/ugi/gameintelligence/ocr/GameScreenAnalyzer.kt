@@ -26,6 +26,26 @@ data class GameValueCandidate(
 )
 
 object GameScreenAnalyzer {
+    private fun normalizeDevanagariDigits(value: String): String = buildString(value.length) {
+        value.forEach { char ->
+            append(
+                when (char) {
+                    '०' -> '0'
+                    '१' -> '1'
+                    '२' -> '2'
+                    '३' -> '3'
+                    '४' -> '4'
+                    '५' -> '5'
+                    '६' -> '6'
+                    '७' -> '7'
+                    '८' -> '8'
+                    '९' -> '9'
+                    else -> char
+                }
+            )
+        }
+    }
+
     private val multiplierPattern = Regex(
         """(?i)(?<![\p{L}\p{N}_.+-])(\d+(?:[.,]\d+)?)\s*[x×](?![\p{L}\p{N}])"""
     )
