@@ -1,7 +1,7 @@
 # Testing Strategy
 
 ## JVM unit tests
-- OCR parsing, multiplier parsing, structured OCR geometry and candidate ranking.
+- OCR parsing, multiplier parsing, structured OCR geometry and candidate ranking, including Devanagari digits and Hindi result-context labels.
 - Statistics, observation validation, Crash/Spin analysis.
 - Historical resampling and chronological backtesting, including same-timestamp leakage prevention.
 - CSV codec, bounded input, duplicate restore handling and capture-result storage.
