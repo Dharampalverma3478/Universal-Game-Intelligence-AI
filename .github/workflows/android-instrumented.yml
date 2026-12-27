@@ -66,6 +66,8 @@ jobs:
           profile: pixel_2
           # Keep the emulator data partition small enough for hosted-runner free space.
           disk-size: 2G
+          # API 35 emulator boot has taken over 11 minutes on hosted runners.
+          emulator-boot-timeout: 1200
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
