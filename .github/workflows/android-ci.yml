@@ -42,6 +42,18 @@ jobs:
         run: |
           if [ -x ./gradlew ]; then ./gradlew assembleDebug; else gradle assembleDebug; fi
 
+      - name: Assemble unsigned release APK
+        run: |
+          if [ -x ./gradlew ]; then ./gradlew assembleRelease; else gradle assembleRelease; fi
+
+      - name: Upload unsigned release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Universal-Game-Intelligence-AI-unsigned-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
