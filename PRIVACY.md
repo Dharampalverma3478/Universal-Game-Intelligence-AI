@@ -2,7 +2,7 @@
 
 - Each screen capture starts only after the user taps the capture button and accepts Android's MediaProjection system prompt.
 - Capture uses a media-projection foreground service with a visible notification while the one-shot capture/OCR operation is active.
-- The current implementation reads one frame, processes it on-device with ML Kit, and promptly releases the projection resources.
+- The current implementation reads one frame, processes it on-device with bundled ML Kit Latin and Devanagari text-recognition models, and promptly releases the projection resources. No OCR cloud service or runtime model download is required for these bundled scripts.
 - Captured frames are held in memory only for OCR processing; this feature does not save screenshots or upload frames.
 - OCR text and candidate values are shown for user review. Nothing is added to local observation history until the user explicitly presses Save.
 - The app does not automate betting, spinning, cash-out or game interaction.
