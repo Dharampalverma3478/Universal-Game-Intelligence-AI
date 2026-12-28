@@ -50,7 +50,7 @@ dependencies {
     implementation("com.google.mlkit:text-recognition:16.0.1")
     // Bundled Latin + Devanagari OCR; works offline after app installation.
     implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
-    ksp("androidx.room:room-compiler:2.7.0")
+    ksp("androidx.room:room-compiler:2.8.5")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation(platform("androidx.compose:compose-bom:2025.02.00"))
     androidTestImplementation("androidx.test:runner:1.6.2")
