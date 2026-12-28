@@ -60,9 +60,7 @@ class FloatingObserverService : Service() {
         val stop = Button(this).apply {
             text = "STOP OBSERVATION"
             setOnClickListener {
-                startService(Intent(this@FloatingObserverService, ScreenCaptureService::class.java).apply {
-                    action = ScreenCaptureService.ACTION_STOP
-                })
+                stopService(Intent(this@FloatingObserverService, ScreenCaptureService::class.java))
                 stopSelf()
             }
         }
