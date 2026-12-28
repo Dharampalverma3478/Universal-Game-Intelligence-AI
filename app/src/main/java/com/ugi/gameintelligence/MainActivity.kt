@@ -3,6 +3,8 @@ package com.ugi.gameintelligence
 import android.app.Activity
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
+import android.net.Uri
+import android.provider.Settings
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -73,6 +75,7 @@ class MainActivity : ComponentActivity() {
             ScreenCaptureResultStore.publish(null, "Screen capture permission was not granted.")
         } else {
             ScreenCaptureService.resultCallback = ScreenCaptureResultStore::publish
+            startService(Intent(this, com.ugi.gameintelligence.capture.FloatingObserverService::class.java))
             val serviceIntent = Intent(this, ScreenCaptureService::class.java).apply {
                 putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, result.resultCode)
                 putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, consentData)
@@ -94,6 +97,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestScreenCapture() {
+        if (!Settings.canDrawOverlays(this)) {
+            ScreenCaptureResultStore.publish(
+                null,
+                "Allow UGI to display over other apps, return here, then tap Start live observer again."
+            )
+            val settingsIntent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(settingsIntent)
+            return
+        }
         ScreenCaptureResultStore.clear()
         val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         screenCaptureLauncher.launch(manager.createScreenCaptureIntent())
@@ -157,7 +172,6 @@ private fun UgiApp(
                 "Found ${ocrCandidates.size} candidate(s). Review and select the correct value."
             }
         }
-        ScreenCaptureResultStore.clear()
     }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -259,10 +273,10 @@ private fun UgiApp(
                     enabled = !isCapturing,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (isCapturing) "Reading screen…" else "Capture screen once & read text")
+                    Text(if (isCapturing) "Starting live observer…" else "Start live observer over game")
                 }
                 Text(
-                    "Android will ask for permission. Only one frame is captured; it is not recorded or uploaded.",
+                    "Allow display-over-other-apps and screen sharing when Android asks. UGI samples the screen locally while the floating panel is active; frames are not saved or uploaded.",
                     style = MaterialTheme.typography.bodySmall
                 )
                 captureMessage?.let { Text(it, color = MaterialTheme.colorScheme.secondary) }
