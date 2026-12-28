@@ -87,9 +87,11 @@ class MainActivity : ComponentActivity() {
                     startService(serviceIntent)
                 }
             } catch (error: Exception) {
+                stopService(Intent(this, com.ugi.gameintelligence.capture.FloatingObserverService::class.java))
                 ScreenCaptureResultStore.publish(
                     null,
-                    error.message ?: "Could not start screen analysis."
+                    error.message ?: "Could not start screen analysis.",
+                    isStopped = true
                 )
             }
         }
@@ -143,16 +145,18 @@ private fun UgiApp(
     var captureMessage by remember { mutableStateOf<String?>(null) }
     var recognizedText by remember { mutableStateOf("") }
     var ocrCandidates by remember { mutableStateOf<List<GameValueCandidate>>(emptyList()) }
+    var selectedOcrCandidates by remember { mutableStateOf<List<GameValueCandidate>>(emptyList()) }
     val captureResult by ScreenCaptureResultStore.result.collectAsState()
     LaunchedEffect(captureResult) {
         val result = captureResult ?: return@LaunchedEffect
-        if (result.error != null) {
-            isCapturing = false
+        isCapturing = !result.isStopped && result.error == null
+        val recognized = result.recognized
+        if (result.error != null && recognized == null) {
             captureMessage = result.error
             recognizedText = ""
             ocrCandidates = emptyList()
+            selectedOcrCandidates = emptyList()
         } else {
-            val recognized = result.recognized
             recognizedText = recognized?.text.orEmpty()
             ocrCandidates = (if (recognized == null) {
                 emptyList()
@@ -161,14 +165,18 @@ private fun UgiApp(
             } else {
                 GameValueParser.spinCandidates(recognized)
             }).sortedByDescending { it.relevanceScore }
+            selectedOcrCandidates = emptyList()
             if (ocrCandidates.size == 1) {
                 valueText = ocrCandidates.first().value.toString()
                 valueSource = ObservationSource.SCREEN_OCR
             }
-            captureMessage = if (ocrCandidates.isEmpty()) {
-                "No matching number found. You can enter the value manually."
-            } else {
-                "Found ${ocrCandidates.size} candidate(s). Review and select the correct value."
+            captureMessage = when {
+                result.isStopped && ocrCandidates.isNotEmpty() ->
+                    "Observer stopped. Review the last reading and select the values you want to save."
+                ocrCandidates.isEmpty() ->
+                    result.error ?: "No matching number found. You can enter the value manually."
+                else ->
+                    "Found ${ocrCandidates.size} candidate(s). Stop the observer to freeze the reading, then review values."
             }
         }
     }
@@ -244,6 +252,7 @@ private fun UgiApp(
                             selectedGame = game
                             // Never leave OCR suggestions from one game mode visible in another.
                             ocrCandidates = emptyList()
+                            selectedOcrCandidates = emptyList()
                             recognizedText = ""
                             captureMessage = null
                             if (valueSource == ObservationSource.SCREEN_OCR) {
@@ -280,23 +289,90 @@ private fun UgiApp(
                     "Allow display-over-other-apps and screen sharing when Android asks. UGI samples the screen locally while the floating panel is active; frames are not saved or uploaded.",
                     style = MaterialTheme.typography.bodySmall
                 )
+                if (isCapturing) {
+                    TextButton(
+                        onClick = {
+                            context.startService(
+                                Intent(context, ScreenCaptureService::class.java).setAction(ScreenCaptureService.ACTION_STOP)
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Stop observer and review last reading") }
+                }
                 captureMessage?.let { Text(it, color = MaterialTheme.colorScheme.secondary) }
                 if (ocrCandidates.isNotEmpty()) {
-                    Text("OCR candidates — tap the correct result to review:")
-                    ocrCandidates.take(8).forEach { candidate ->
-                        TextButton(
-                            onClick = {
-                                valueText = candidate.value.toString()
-                                valueSource = ObservationSource.SCREEN_OCR
-                                message = "Review the value, then save it manually."
-                            }
+                    Text("OCR candidates — stop the observer, then select only the actual past results you want to save (up to 500):")
+                    ocrCandidates.take(500).forEach { candidate ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Column {
-                                Text("Use ${candidate.value} • relevance ${candidate.relevanceScore}")
-                                if (candidate.lineText.isNotBlank()) {
-                                    Text(candidate.lineText, style = MaterialTheme.typography.bodySmall)
+                            TextButton(
+                                enabled = !isCapturing,
+                                onClick = {
+                                    valueText = candidate.value.toString()
+                                    valueSource = ObservationSource.SCREEN_OCR
+                                    message = "Review the value, then save it manually."
+                                }
+                            ) {
+                                Column {
+                                    Text("Use ${candidate.value} • score ${candidate.relevanceScore}")
+                                    if (candidate.lineText.isNotBlank()) {
+                                        Text(candidate.lineText, style = MaterialTheme.typography.bodySmall)
+                                    }
                                 }
                             }
+                            TextButton(
+                                enabled = !isCapturing,
+                                onClick = {
+                                    selectedOcrCandidates = if (candidate in selectedOcrCandidates) {
+                                        selectedOcrCandidates - candidate
+                                    } else {
+                                        selectedOcrCandidates + candidate
+                                    }
+                                }
+                            ) {
+                                Text(if (candidate in selectedOcrCandidates) "Selected ✓" else "Add to history")
+                            }
+                        }
+                    }
+                    if (selectedOcrCandidates.isNotEmpty()) {
+                        Text("${selectedOcrCandidates.size} reviewed candidate(s) selected for local history.")
+                        Button(
+                            onClick = {
+                                // Preserve the OCR screen's top-to-bottom order so timestamps
+                                // reflect the order in which the visible history was presented.
+                                val batch = selectedOcrCandidates.sortedWith(
+                                    compareBy<GameValueCandidate> { it.lineIndex }
+                                        .thenBy { it.left ?: Int.MAX_VALUE }
+                                )
+                                isSaving = true
+                                scope.launch {
+                                    try {
+                                        val baseTime = System.currentTimeMillis()
+                                        repository.addAll(batch.mapIndexed { index, candidate ->
+                                            GameObservation(
+                                                gameType = selectedGame,
+                                                value = candidate.value,
+                                                observedAtEpochMillis = baseTime + index,
+                                                source = ObservationSource.SCREEN_OCR,
+                                                confidence = 1.0,
+                                                isVerified = true
+                                            )
+                                        })
+                                        selectedOcrCandidates = emptyList()
+                                        message = "Saved ${batch.size} reviewed OCR value(s) to this device."
+                                    } catch (_: Exception) {
+                                        message = "Could not save the selected values. Please try again."
+                                    } finally {
+                                        isSaving = false
+                                    }
+                                }
+                            },
+                            enabled = !isSaving,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (isSaving) "Saving selected values…" else "Save selected values to history")
                         }
                     }
                 }
