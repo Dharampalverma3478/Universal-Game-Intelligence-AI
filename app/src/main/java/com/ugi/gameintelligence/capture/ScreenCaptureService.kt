@@ -17,8 +17,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.util.DisplayMetrics
-import android.view.Display
 import android.view.WindowManager
 import com.ugi.gameintelligence.ocr.OnDeviceTextRecognizer
 import com.ugi.gameintelligence.ocr.RecognizedScreenText
@@ -26,18 +26,20 @@ import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Captures one frame only after Android's MediaProjection consent activity returns OK.
- * The image is processed on-device and is never written to disk.
+ * Runs a single user-consented MediaProjection session and samples frames locally.
+ * Frames are processed transiently; no screenshot is saved or uploaded.
  */
 class ScreenCaptureService : Service() {
     companion object {
         const val EXTRA_RESULT_CODE = "ugi.extra.RESULT_CODE"
         const val EXTRA_RESULT_DATA = "ugi.extra.RESULT_DATA"
+        const val ACTION_STOP = "ugi.action.STOP_LIVE_OBSERVER"
         @Volatile
         var resultCallback: ((RecognizedScreenText?, String?) -> Unit)? = null
 
         private const val CHANNEL_ID = "ugi_screen_capture"
         private const val NOTIFICATION_ID = 4107
+        private const val SAMPLE_INTERVAL_MS = 1_500L
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -45,28 +47,36 @@ class ScreenCaptureService : Service() {
     private var virtualDisplay: android.hardware.display.VirtualDisplay? = null
     private var imageReader: ImageReader? = null
     private var projectionCallback: MediaProjection.Callback? = null
-    private val finished = AtomicBoolean(false)
-    private val frameReceived = AtomicBoolean(false)
+    private val stopped = AtomicBoolean(false)
+    private val processing = AtomicBoolean(false)
+    private val firstFrameReceived = AtomicBoolean(false)
+    @Volatile private var lastSampleAt = 0L
     private var activeBitmap: Bitmap? = null
     private var activeRecognizer: OnDeviceTextRecognizer? = null
+
+    private val firstFrameTimeout = Runnable {
+        if (!firstFrameReceived.get() && !stopped.get()) {
+            stopSession("No screen frame arrived. Please try again.")
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopSession("Observation stopped by you.")
+            return START_NOT_STICKY
+        }
         createNotificationChannel()
         val notification = Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle("UGI screen analysis")
-            .setContentText("Reading one screen frame on this device")
+            .setContentTitle("UGI live screen observation")
+            .setContentText("Reading screen text on this device • Tap Stop in UGI to finish")
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .setOngoing(true)
             .build()
 
         if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-            )
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
@@ -78,21 +88,19 @@ class ScreenCaptureService : Service() {
         } else {
             intent?.getParcelableExtra(EXTRA_RESULT_DATA)
         }
-
         if (resultCode == 0 || resultData == null) {
-            finishWithError("Screen capture permission data was missing.")
+            stopSession("Screen capture permission data was missing.")
             return START_NOT_STICKY
         }
-
         try {
-            beginOneShotCapture(resultCode, resultData)
+            beginLiveCapture(resultCode, resultData)
         } catch (error: Exception) {
-            finishWithError(error.message ?: "Could not start screen capture.")
+            stopSession(error.message ?: "Could not start live screen observation.")
         }
         return START_NOT_STICKY
     }
 
-    private fun beginOneShotCapture(resultCode: Int, resultData: Intent) {
+    private fun beginLiveCapture(resultCode: Int, resultData: Intent) {
         val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         val mediaProjection = manager.getMediaProjection(resultCode, resultData)
             ?: throw IllegalStateException("Android did not provide screen capture access.")
@@ -104,40 +112,47 @@ class ScreenCaptureService : Service() {
         val width = metrics.widthPixels
         val height = metrics.heightPixels
         val density = metrics.densityDpi
-        if (width <= 0 || height <= 0) throw IllegalStateException("Invalid screen dimensions.")
+        require(width > 0 && height > 0) { "Invalid screen dimensions." }
 
-        val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
+        val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
         imageReader = reader
-
         val callback = object : MediaProjection.Callback() {
             override fun onStop() {
-                if (!finished.get() && !frameReceived.get()) finishWithError("Screen capture was stopped.")
+                stopSession("Android screen sharing was stopped.")
             }
         }
         projectionCallback = callback
         mediaProjection.registerCallback(callback, mainHandler)
 
         reader.setOnImageAvailableListener({ source ->
-            if (finished.get()) return@setOnImageAvailableListener
-            val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
-            if (!frameReceived.compareAndSet(false, true)) {
-                image.close()
+            if (stopped.get()) return@setOnImageAvailableListener
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastSampleAt < SAMPLE_INTERVAL_MS || !processing.compareAndSet(false, true)) {
+                source.acquireLatestImage()?.close()
                 return@setOnImageAvailableListener
             }
+            val image = source.acquireLatestImage()
+            if (image == null) {
+                processing.set(false)
+                return@setOnImageAvailableListener
+            }
+            lastSampleAt = now
+            firstFrameReceived.set(true)
+            mainHandler.removeCallbacks(firstFrameTimeout)
             val bitmap = try {
                 image.toBitmap()
             } catch (error: Exception) {
                 image.close()
-                finishWithError(error.message ?: "Could not read the screen image.")
+                processing.set(false)
+                ScreenCaptureResultStore.publish(null, error.message ?: "Could not read the screen image.")
                 return@setOnImageAvailableListener
             }
             image.close()
-            cleanupProjection()
             runOcr(bitmap)
         }, mainHandler)
 
         virtualDisplay = mediaProjection.createVirtualDisplay(
-            "UGI-OneShot-Capture",
+            "UGI-Live-Observer",
             width,
             height,
             density,
@@ -147,9 +162,7 @@ class ScreenCaptureService : Service() {
             mainHandler
         ) ?: throw IllegalStateException("Could not create a screen capture surface.")
 
-        mainHandler.postDelayed({
-            if (!finished.get()) finishWithError("No screen frame arrived. Please try again.")
-        }, 5000L)
+        mainHandler.postDelayed(firstFrameTimeout, 10_000L)
     }
 
     private fun Image.toBitmap(): Bitmap {
@@ -168,8 +181,9 @@ class ScreenCaptureService : Service() {
     }
 
     private fun runOcr(bitmap: Bitmap) {
-        if (finished.get()) {
+        if (stopped.get()) {
             bitmap.recycle()
+            processing.set(false)
             return
         }
         val recognizer = OnDeviceTextRecognizer()
@@ -179,91 +193,68 @@ class ScreenCaptureService : Service() {
             recognizer.recognizeStructured(
                 InputImage.fromBitmap(bitmap, 0),
                 onSuccess = { result ->
-                    if (finished.get()) {
-                        releaseActiveOcrResources()
-                    } else {
-                        releaseActiveOcrResources()
-                        finishWithText(result)
-                    }
+                    releaseActiveOcrResources()
+                    processing.set(false)
+                    if (!stopped.get()) ScreenCaptureResultStore.publish(result, null)
                 },
                 onFailure = { error ->
-                    if (finished.get()) {
-                        releaseActiveOcrResources()
-                    } else {
-                        releaseActiveOcrResources()
-                        finishWithError(error.message ?: "On-device text recognition failed.")
+                    releaseActiveOcrResources()
+                    processing.set(false)
+                    if (!stopped.get()) {
+                        ScreenCaptureResultStore.publish(null, error.message ?: "On-device text recognition failed.")
                     }
                 }
             )
         } catch (error: Exception) {
             releaseActiveOcrResources()
-            finishWithError(error.message ?: "Could not process the captured image.")
+            processing.set(false)
+            if (!stopped.get()) ScreenCaptureResultStore.publish(null, error.message ?: "Could not process the captured image.")
         }
     }
 
     private fun releaseActiveOcrResources() {
-        activeBitmap?.let { bitmap ->
-            if (!bitmap.isRecycled) bitmap.recycle()
-        }
+        activeBitmap?.let { bitmap -> if (!bitmap.isRecycled) bitmap.recycle() }
         activeBitmap = null
         runCatching { activeRecognizer?.close() }
         activeRecognizer = null
     }
 
     private fun cleanupProjection() {
-        mainHandler.removeCallbacksAndMessages(null)
+        mainHandler.removeCallbacks(firstFrameTimeout)
         imageReader?.setOnImageAvailableListener(null, null)
         virtualDisplay?.release()
         virtualDisplay = null
         imageReader?.close()
         imageReader = null
-        projectionCallback?.let { callback ->
-            runCatching { projection?.unregisterCallback(callback) }
-        }
+        projectionCallback?.let { callback -> runCatching { projection?.unregisterCallback(callback) } }
         projectionCallback = null
         runCatching { projection?.stop() }
         projection = null
     }
 
-    private fun finishWithText(result: RecognizedScreenText) {
-        if (!finished.compareAndSet(false, true)) return
+    private fun stopSession(message: String) {
+        if (!stopped.compareAndSet(false, true)) return
         cleanupProjection()
-        deliver(result, null)
+        releaseActiveOcrResources()
+        processing.set(false)
+        ScreenCaptureResultStore.publish(null, message)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
-    private fun finishWithError(message: String) {
-        if (!finished.compareAndSet(false, true)) return
-        cleanupProjection()
-        deliver(null, message)
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
-    }
-
-    private fun deliver(result: RecognizedScreenText?, error: String?) {
-        val callback = resultCallback
-        resultCallback = null
-        mainHandler.post { callback?.invoke(result, error) }
+    override fun onDestroy() {
+        if (!stopped.get()) stopSession("Live screen observation ended.")
+        super.onDestroy()
     }
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "One-time screen analysis",
+                "UGI live screen observation",
                 NotificationManager.IMPORTANCE_LOW
             )
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
-    }
-
-    override fun onDestroy() {
-        if (finished.compareAndSet(false, true)) {
-            cleanupProjection()
-            releaseActiveOcrResources()
-            deliver(null, "Screen analysis was interrupted. Please try again.")
-        }
-        super.onDestroy()
     }
 }
