@@ -74,7 +74,6 @@ class MainActivity : ComponentActivity() {
         if (result.resultCode != Activity.RESULT_OK || consentData == null) {
             ScreenCaptureResultStore.publish(null, "Screen capture permission was not granted.")
         } else {
-            ScreenCaptureService.resultCallback = ScreenCaptureResultStore::publish
             startService(Intent(this, com.ugi.gameintelligence.capture.FloatingObserverService::class.java))
             val serviceIntent = Intent(this, ScreenCaptureService::class.java).apply {
                 putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, result.resultCode)
@@ -87,7 +86,6 @@ class MainActivity : ComponentActivity() {
                     startService(serviceIntent)
                 }
             } catch (error: Exception) {
-                ScreenCaptureService.resultCallback = null
                 ScreenCaptureResultStore.publish(
                     null,
                     error.message ?: "Could not start screen analysis."
