@@ -11,15 +11,16 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 data class ScreenCaptureResult(
     val recognized: RecognizedScreenText?,
-    val error: String?
+    val error: String?,
+    val isStopped: Boolean = false
 )
 
 object ScreenCaptureResultStore {
     private val mutableResult = MutableStateFlow<ScreenCaptureResult?>(null)
     val result: StateFlow<ScreenCaptureResult?> = mutableResult.asStateFlow()
 
-    fun publish(recognized: RecognizedScreenText?, error: String?) {
-        mutableResult.value = ScreenCaptureResult(recognized, error)
+    fun publish(recognized: RecognizedScreenText?, error: String?, isStopped: Boolean = false) {
+        mutableResult.value = ScreenCaptureResult(recognized, error, isStopped)
     }
 
     fun clear() {
