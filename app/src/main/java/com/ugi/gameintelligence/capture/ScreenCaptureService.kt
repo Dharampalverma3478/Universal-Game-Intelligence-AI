@@ -21,7 +21,6 @@ import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import com.ugi.gameintelligence.ocr.OnDeviceTextRecognizer
-import com.ugi.gameintelligence.ocr.RecognizedScreenText
 import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -34,9 +33,6 @@ class ScreenCaptureService : Service() {
         const val EXTRA_RESULT_CODE = "ugi.extra.RESULT_CODE"
         const val EXTRA_RESULT_DATA = "ugi.extra.RESULT_DATA"
         const val ACTION_STOP = "ugi.action.STOP_LIVE_OBSERVER"
-        @Volatile
-        var resultCallback: ((RecognizedScreenText?, String?) -> Unit)? = null
-
         private const val CHANNEL_ID = "ugi_screen_capture"
         private const val NOTIFICATION_ID = 4107
         private const val SAMPLE_INTERVAL_MS = 1_500L
