@@ -12,6 +12,7 @@ import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.media.Image
 import android.media.ImageReader
+import android.hardware.display.DisplayManager
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
@@ -44,6 +45,11 @@ class ScreenCaptureService : Service() {
     private var virtualDisplay: android.hardware.display.VirtualDisplay? = null
     private var imageReader: ImageReader? = null
     private var projectionCallback: MediaProjection.Callback? = null
+    private var displayManager: DisplayManager? = null
+    private var displayListener: DisplayManager.DisplayListener? = null
+    private var captureWidth = 0
+    private var captureHeight = 0
+    private var captureDensity = 0
     private val stopped = AtomicBoolean(false)
     private val processing = AtomicBoolean(false)
     private val firstFrameReceived = AtomicBoolean(false)
@@ -118,16 +124,12 @@ class ScreenCaptureService : Service() {
             ?: throw IllegalStateException("Android did not provide screen capture access.")
         projection = mediaProjection
 
-        val metrics = DisplayMetrics()
-        @Suppress("DEPRECATION")
-        (getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
-        val width = metrics.widthPixels
-        val height = metrics.heightPixels
-        val density = metrics.densityDpi
-        require(width > 0 && height > 0) { "Invalid screen dimensions." }
+        val metrics = currentDisplayMetrics()
+        captureWidth = metrics.widthPixels
+        captureHeight = metrics.heightPixels
+        captureDensity = metrics.densityDpi
+        require(captureWidth > 0 && captureHeight > 0) { "Invalid screen dimensions." }
 
-        val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
-        imageReader = reader
         val callback = object : MediaProjection.Callback() {
             override fun onStop() {
                 stopSession("Android screen sharing was stopped.", preserveLastResult = true)
@@ -136,45 +138,109 @@ class ScreenCaptureService : Service() {
         projectionCallback = callback
         mediaProjection.registerCallback(callback, mainHandler)
 
-        reader.setOnImageAvailableListener({ source ->
-            if (stopped.get()) return@setOnImageAvailableListener
-            val now = SystemClock.elapsedRealtime()
-            if (now - lastSampleAt < SAMPLE_INTERVAL_MS || !processing.compareAndSet(false, true)) {
-                source.acquireLatestImage()?.close()
-                return@setOnImageAvailableListener
-            }
-            val image = source.acquireLatestImage()
-            if (image == null) {
-                processing.set(false)
-                return@setOnImageAvailableListener
-            }
-            lastSampleAt = now
-            firstFrameReceived.set(true)
-            mainHandler.removeCallbacks(firstFrameTimeout)
-            val bitmap = try {
-                image.toBitmap()
-            } catch (error: Exception) {
-                image.close()
-                processing.set(false)
-                ScreenCaptureResultStore.publish(null, error.message ?: "Could not read the screen image.")
-                return@setOnImageAvailableListener
-            }
-            image.close()
-            runOcr(bitmap)
-        }, mainHandler)
-
+        val reader = createImageReader(captureWidth, captureHeight)
+        imageReader = reader
         virtualDisplay = mediaProjection.createVirtualDisplay(
             "UGI-Live-Observer",
-            width,
-            height,
-            density,
-            android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+            captureWidth,
+            captureHeight,
+            captureDensity,
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
             reader.surface,
             null,
             mainHandler
         ) ?: throw IllegalStateException("Could not create a screen capture surface.")
 
+        registerDisplayListener()
         mainHandler.postDelayed(firstFrameTimeout, 10_000L)
+    }
+
+    private fun currentDisplayMetrics(): DisplayMetrics {
+        val metrics = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        (getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
+        return metrics
+    }
+
+    private fun createImageReader(width: Int, height: Int): ImageReader =
+        ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3).also { reader ->
+            reader.setOnImageAvailableListener({ source -> handleImageAvailable(source) }, mainHandler)
+        }
+
+    private fun handleImageAvailable(source: ImageReader) {
+        if (stopped.get()) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastSampleAt < SAMPLE_INTERVAL_MS || !processing.compareAndSet(false, true)) {
+            source.acquireLatestImage()?.close()
+            return
+        }
+        val image = source.acquireLatestImage()
+        if (image == null) {
+            processing.set(false)
+            return
+        }
+        lastSampleAt = now
+        firstFrameReceived.set(true)
+        mainHandler.removeCallbacks(firstFrameTimeout)
+        val bitmap = try {
+            image.toBitmap()
+        } catch (error: Exception) {
+            image.close()
+            processing.set(false)
+            ScreenCaptureResultStore.publish(null, error.message ?: "Could not read the screen image.")
+            return
+        }
+        image.close()
+        runOcr(bitmap)
+    }
+
+    private fun registerDisplayListener() {
+        val manager = getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        val defaultDisplayId = (getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.displayId
+        val listener = object : DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) = Unit
+            override fun onDisplayRemoved(displayId: Int) = Unit
+            override fun onDisplayChanged(displayId: Int) {
+                if (displayId == defaultDisplayId && !stopped.get()) {
+                    resizeCaptureToCurrentDisplay()
+                }
+            }
+        }
+        displayManager = manager
+        displayListener = listener
+        manager.registerDisplayListener(listener, mainHandler)
+    }
+
+    private fun resizeCaptureToCurrentDisplay() {
+        val metrics = currentDisplayMetrics()
+        val width = metrics.widthPixels
+        val height = metrics.heightPixels
+        val density = metrics.densityDpi
+        if (width <= 0 || height <= 0) return
+        if (width == captureWidth && height == captureHeight && density == captureDensity) return
+
+        val newReader = try {
+            createImageReader(width, height)
+        } catch (error: Exception) {
+            stopSession(error.message ?: "Could not resize screen observation after rotation.")
+            return
+        }
+        val oldReader = imageReader
+        imageReader = newReader
+        try {
+            virtualDisplay?.resize(width, height, density)
+            virtualDisplay?.setSurface(newReader.surface)
+            captureWidth = width
+            captureHeight = height
+            captureDensity = density
+            oldReader?.setOnImageAvailableListener(null, null)
+            oldReader?.close()
+        } catch (error: Exception) {
+            newReader.setOnImageAvailableListener(null, null)
+            newReader.close()
+            imageReader = oldReader
+            stopSession(error.message ?: "Could not update screen capture after rotation.")
+        }
     }
 
     private fun Image.toBitmap(): Bitmap {
@@ -236,6 +302,9 @@ class ScreenCaptureService : Service() {
 
     private fun cleanupProjection() {
         mainHandler.removeCallbacks(firstFrameTimeout)
+        displayListener?.let { listener -> runCatching { displayManager?.unregisterDisplayListener(listener) } }
+        displayListener = null
+        displayManager = null
         imageReader?.setOnImageAvailableListener(null, null)
         virtualDisplay?.release()
         virtualDisplay = null
