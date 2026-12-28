@@ -3,6 +3,7 @@ package com.ugi.gameintelligence.capture
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -65,10 +66,24 @@ class ScreenCaptureService : Service() {
             return START_NOT_STICKY
         }
         createNotificationChannel()
+        val stopIntent = Intent(this, ScreenCaptureService::class.java).setAction(ACTION_STOP)
+        val stopPendingIntent = PendingIntent.getService(
+            this,
+            NOTIFICATION_ID + 1,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val notification = Notification.Builder(this, CHANNEL_ID)
             .setContentTitle("UGI live screen observation")
-            .setContentText("Reading screen text on this device • Tap Stop in UGI to finish")
+            .setContentText("On-device OCR is active. Stop whenever you want.")
             .setSmallIcon(android.R.drawable.ic_menu_camera)
+            .addAction(
+                Notification.Action.Builder(
+                    android.R.drawable.ic_media_pause,
+                    "Stop",
+                    stopPendingIntent
+                ).build()
+            )
             .setOngoing(true)
             .build()
 
