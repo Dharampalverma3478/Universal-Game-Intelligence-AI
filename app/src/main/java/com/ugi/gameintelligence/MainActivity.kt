@@ -340,7 +340,12 @@ private fun UgiApp(
                         Text("${selectedOcrCandidates.size} reviewed candidate(s) selected for local history.")
                         Button(
                             onClick = {
-                                val batch = selectedOcrCandidates
+                                // Preserve the OCR screen's top-to-bottom order so timestamps
+                                // reflect the order in which the visible history was presented.
+                                val batch = selectedOcrCandidates.sortedWith(
+                                    compareBy<GameValueCandidate> { it.lineIndex }
+                                        .thenBy { it.left ?: Int.MAX_VALUE }
+                                )
                                 isSaving = true
                                 scope.launch {
                                     try {
