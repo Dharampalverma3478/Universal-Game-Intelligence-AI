@@ -53,6 +53,7 @@ import com.ugi.gameintelligence.core.domain.ObservationSource
 import com.ugi.gameintelligence.core.simulation.HistoricalResamplingSimulator
 import com.ugi.gameintelligence.core.simulation.ResamplingReport
 import com.ugi.gameintelligence.crash.CrashAnalysisEngine
+import com.ugi.gameintelligence.crash.CrashDistributionAnalysis
 import com.ugi.gameintelligence.spin.SpinAnalysisEngine
 import com.ugi.gameintelligence.data.local.UgiDatabaseProvider
 import com.ugi.gameintelligence.data.backup.ObservationCsvBackupCodec
@@ -226,6 +227,8 @@ private fun UgiApp(
     } else {
         SpinAnalysisEngine.analyze(observations)
     }
+    val crashDistribution = CrashDistributionAnalysis.analyze(observations)
+
 
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -346,6 +349,22 @@ private fun UgiApp(
                     Text("Median: ${"%.2f".format(stats.median)}  •  Range: ${stats.minimum}–${stats.maximum}")
                     stats.sampleStandardDeviation?.let {
                         Text("Sample standard deviation: ${"%.2f".format(it)}")
+                    }
+                }
+                if (selectedGame == GameType.CRASH) {
+                    Text("Crash multiplier distribution", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Observed history only • percentages describe saved records, not the chance of the next round.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                    if (crashDistribution.observationCount == 0) {
+                        Text("Save reviewed Crash results to build this distribution.")
+                    } else {
+                        Text("Based on ${crashDistribution.observationCount} saved Crash results")
+                        crashDistribution.bands.forEach { band ->
+                            Text("${band.label}: ${band.count} results • ${"%.1f".format(band.percentageOfRecorded)}%")
+                        }
                     }
                 }
                 Button(
