@@ -147,8 +147,8 @@ private fun UgiApp(
     val captureResult by ScreenCaptureResultStore.result.collectAsState()
     LaunchedEffect(captureResult) {
         val result = captureResult ?: return@LaunchedEffect
-        isCapturing = false
         if (result.error != null) {
+            isCapturing = false
             captureMessage = result.error
             recognizedText = ""
             ocrCandidates = emptyList()
@@ -273,7 +273,7 @@ private fun UgiApp(
                     enabled = !isCapturing,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (isCapturing) "Starting live observer…" else "Start live observer over game")
+                    Text(if (isCapturing) "Live observer active • use floating Stop" else "Start live observer over game")
                 }
                 Text(
                     "Allow display-over-other-apps and screen sharing when Android asks. UGI samples the screen locally while the floating panel is active; frames are not saved or uploaded.",
