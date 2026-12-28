@@ -49,9 +49,9 @@ class ScreenCaptureResultStoreTest {
             lines = listOf(RecognizedTextLine("1.25x 2.40x", 100, 700, 600, 760))
         )
 
-        ScreenCaptureResultStore.publish(lastFrame, null, isStopped = true)
+        ScreenCaptureResultStore.publish(lastFrame, "Observation stopped by you.", isStopped = true)
 
-        assertEquals(ScreenCaptureResult(lastFrame, null, isStopped = true), ScreenCaptureResultStore.result.value)
+        assertEquals(ScreenCaptureResult(lastFrame, "Observation stopped by you.", isStopped = true), ScreenCaptureResultStore.result.value)
         ScreenCaptureResultStore.clear()
     }
 
