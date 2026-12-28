@@ -40,6 +40,22 @@ class ScreenCaptureResultStoreTest {
     }
 
     @Test
+    fun stoppedObserverKeepsTheLastRecognizedFrameForReview() {
+        ScreenCaptureResultStore.clear()
+        val lastFrame = RecognizedScreenText(
+            text = "1.25x 2.40x",
+            imageWidth = 1080,
+            imageHeight = 2400,
+            lines = listOf(RecognizedTextLine("1.25x 2.40x", 100, 700, 600, 760))
+        )
+
+        ScreenCaptureResultStore.publish(lastFrame, null, isStopped = true)
+
+        assertEquals(ScreenCaptureResult(lastFrame, null, isStopped = true), ScreenCaptureResultStore.result.value)
+        ScreenCaptureResultStore.clear()
+    }
+
+    @Test
     fun clearRemovesThePreviousOneShotResult() {
         ScreenCaptureResultStore.publish(
             RecognizedScreenText("old text", 10, 10, emptyList()),
