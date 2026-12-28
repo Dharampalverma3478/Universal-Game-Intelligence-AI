@@ -301,8 +301,8 @@ private fun UgiApp(
                 }
                 captureMessage?.let { Text(it, color = MaterialTheme.colorScheme.secondary) }
                 if (ocrCandidates.isNotEmpty()) {
-                    Text("OCR candidates — tap the correct result to review:")
-                    ocrCandidates.take(8).forEach { candidate ->
+                    Text("OCR candidates — stop the observer, then select only the actual past results you want to save (up to 500):")
+                    ocrCandidates.take(500).forEach { candidate ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
