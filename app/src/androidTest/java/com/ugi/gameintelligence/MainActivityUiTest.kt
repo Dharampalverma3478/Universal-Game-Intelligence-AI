@@ -14,7 +14,7 @@ class MainActivityUiTest {
     fun mainScreenExposesCoreActionsAndHistoricalDisclaimer() {
         composeRule.onNodeWithText("Universal Game Intelligence AI").assertExists()
         composeRule.onNodeWithText("Save observation").assertExists()
-        composeRule.onNodeWithText("Capture screen once & read text").assertExists()
+        composeRule.onNodeWithText("Start live observer over game").assertExists()
         composeRule.onNodeWithText(
             "These statistics describe past recorded results only. They do not predict or guarantee the next game outcome."
         ).assertExists()

@@ -3,6 +3,8 @@ package com.ugi.gameintelligence
 import android.app.Activity
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
+import android.net.Uri
+import android.provider.Settings
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -51,6 +53,7 @@ import com.ugi.gameintelligence.core.domain.ObservationSource
 import com.ugi.gameintelligence.core.simulation.HistoricalResamplingSimulator
 import com.ugi.gameintelligence.core.simulation.ResamplingReport
 import com.ugi.gameintelligence.crash.CrashAnalysisEngine
+import com.ugi.gameintelligence.crash.CrashDistributionAnalysis
 import com.ugi.gameintelligence.spin.SpinAnalysisEngine
 import com.ugi.gameintelligence.data.local.UgiDatabaseProvider
 import com.ugi.gameintelligence.data.backup.ObservationCsvBackupCodec
@@ -72,7 +75,7 @@ class MainActivity : ComponentActivity() {
         if (result.resultCode != Activity.RESULT_OK || consentData == null) {
             ScreenCaptureResultStore.publish(null, "Screen capture permission was not granted.")
         } else {
-            ScreenCaptureService.resultCallback = ScreenCaptureResultStore::publish
+            startService(Intent(this, com.ugi.gameintelligence.capture.FloatingObserverService::class.java))
             val serviceIntent = Intent(this, ScreenCaptureService::class.java).apply {
                 putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, result.resultCode)
                 putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, consentData)
@@ -84,7 +87,6 @@ class MainActivity : ComponentActivity() {
                     startService(serviceIntent)
                 }
             } catch (error: Exception) {
-                ScreenCaptureService.resultCallback = null
                 ScreenCaptureResultStore.publish(
                     null,
                     error.message ?: "Could not start screen analysis."
@@ -94,6 +96,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestScreenCapture() {
+        if (!Settings.canDrawOverlays(this)) {
+            ScreenCaptureResultStore.publish(
+                null,
+                "Allow UGI to display over other apps, return here, then tap Start live observer again."
+            )
+            val settingsIntent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(settingsIntent)
+            return
+        }
         ScreenCaptureResultStore.clear()
         val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         screenCaptureLauncher.launch(manager.createScreenCaptureIntent())
@@ -132,8 +146,8 @@ private fun UgiApp(
     val captureResult by ScreenCaptureResultStore.result.collectAsState()
     LaunchedEffect(captureResult) {
         val result = captureResult ?: return@LaunchedEffect
-        isCapturing = false
         if (result.error != null) {
+            isCapturing = false
             captureMessage = result.error
             recognizedText = ""
             ocrCandidates = emptyList()
@@ -157,7 +171,6 @@ private fun UgiApp(
                 "Found ${ocrCandidates.size} candidate(s). Review and select the correct value."
             }
         }
-        ScreenCaptureResultStore.clear()
     }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -214,6 +227,8 @@ private fun UgiApp(
     } else {
         SpinAnalysisEngine.analyze(observations)
     }
+    val crashDistribution = CrashDistributionAnalysis.analyze(observations)
+
 
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -259,10 +274,10 @@ private fun UgiApp(
                     enabled = !isCapturing,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (isCapturing) "Reading screen…" else "Capture screen once & read text")
+                    Text(if (isCapturing) "Live observer active • use floating Stop" else "Start live observer over game")
                 }
                 Text(
-                    "Android will ask for permission. Only one frame is captured; it is not recorded or uploaded.",
+                    "Allow display-over-other-apps and screen sharing when Android asks. UGI samples the screen locally while the floating panel is active; frames are not saved or uploaded.",
                     style = MaterialTheme.typography.bodySmall
                 )
                 captureMessage?.let { Text(it, color = MaterialTheme.colorScheme.secondary) }
@@ -334,6 +349,22 @@ private fun UgiApp(
                     Text("Median: ${"%.2f".format(stats.median)}  •  Range: ${stats.minimum}–${stats.maximum}")
                     stats.sampleStandardDeviation?.let {
                         Text("Sample standard deviation: ${"%.2f".format(it)}")
+                    }
+                }
+                if (selectedGame == GameType.CRASH) {
+                    Text("Crash multiplier distribution", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Observed history only • percentages describe saved records, not the chance of the next round.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                    if (crashDistribution.observationCount == 0) {
+                        Text("Save reviewed Crash results to build this distribution.")
+                    } else {
+                        Text("Based on ${crashDistribution.observationCount} saved Crash results")
+                        crashDistribution.bands.forEach { band ->
+                            Text("${band.label}: ${band.count} results • ${"%.1f".format(band.percentageOfRecorded)}%")
+                        }
                     }
                 }
                 Button(
