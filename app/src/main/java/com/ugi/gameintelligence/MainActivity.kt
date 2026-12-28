@@ -308,6 +308,7 @@ private fun UgiApp(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             TextButton(
+                                enabled = !isCapturing,
                                 onClick = {
                                     valueText = candidate.value.toString()
                                     valueSource = ObservationSource.SCREEN_OCR
@@ -322,6 +323,7 @@ private fun UgiApp(
                                 }
                             }
                             TextButton(
+                                enabled = !isCapturing,
                                 onClick = {
                                     selectedOcrCandidates = if (candidate in selectedOcrCandidates) {
                                         selectedOcrCandidates - candidate
