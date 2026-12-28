@@ -45,7 +45,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     debugImplementation("androidx.compose.ui:ui-tooling")
-    implementation("androidx.room:room-runtime:2.7.0")
+    implementation("androidx.room:room-runtime:2.8.5")
     implementation("androidx.room:room-ktx:2.7.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
     // Bundled Latin + Devanagari OCR; works offline after app installation.
