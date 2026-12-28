@@ -240,7 +240,7 @@ class ScreenCaptureService : Service() {
         if (!processing.get()) releaseActiveOcrResources()
         ScreenCaptureResultStore.publish(
             if (preserveLastResult) lastRecognizedResult else null,
-            if (preserveLastResult) null else message,
+            message,
             isStopped = true
         )
         stopService(Intent(this, FloatingObserverService::class.java))
