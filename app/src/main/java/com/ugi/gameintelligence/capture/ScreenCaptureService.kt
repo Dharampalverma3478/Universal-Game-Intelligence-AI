@@ -234,6 +234,7 @@ class ScreenCaptureService : Service() {
         releaseActiveOcrResources()
         processing.set(false)
         ScreenCaptureResultStore.publish(null, message)
+        stopService(Intent(this, FloatingObserverService::class.java))
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
