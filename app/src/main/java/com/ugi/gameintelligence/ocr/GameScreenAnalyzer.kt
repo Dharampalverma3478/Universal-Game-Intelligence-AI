@@ -26,6 +26,26 @@ data class GameValueCandidate(
 )
 
 object GameScreenAnalyzer {
+    private fun normalizeDevanagariDigits(value: String): String = buildString(value.length) {
+        value.forEach { char ->
+            append(
+                when (char) {
+                    '०' -> '0'
+                    '१' -> '1'
+                    '२' -> '2'
+                    '३' -> '3'
+                    '४' -> '4'
+                    '५' -> '5'
+                    '६' -> '6'
+                    '७' -> '7'
+                    '८' -> '8'
+                    '९' -> '9'
+                    else -> char
+                }
+            )
+        }
+    }
+
     private val multiplierPattern = Regex(
         """(?i)(?<![\p{L}\p{N}_.+-])(\d+(?:[.,]\d+)?)\s*[x×](?![\p{L}\p{N}])"""
     )
@@ -33,10 +53,10 @@ object GameScreenAnalyzer {
         """(?<![\p{L}\p{N}_.+-])\d+(?:[.,]\d+)?(?![\p{L}\p{N}.])"""
     )
     private val positiveContext = Regex(
-        """(?i)\b(result|winning|winner|outcome|multiplier|crash|landed|number|spin|payout)\b"""
+        """(?i)\b(result|winning|winner|outcome|multiplier|crash|landed|number|spin|payout)\b|परिणाम|जीत|विजेता|गुणक|क्रैश|संख्या|स्पिन|भुगतान"""
     )
     private val negativeContext = Regex(
-        """(?i)\b(balance|wallet|bet|stake|deposit|withdraw|round\s*(?:id|no\.?|number)|id|coins?|credits?|history|total)\b"""
+        """(?i)\b(balance|wallet|bet|stake|deposit|withdraw|round\s*(?:id|no\.?|number)|id|coins?|credits?|history|total)\b|बैलेंस|वॉलेट|दांव|जमा|निकासी|राउंड|आईडी|सिक्के|क्रेडिट|इतिहास|कुल"""
     )
 
     fun crashCandidates(text: String): List<GameValueCandidate> =
@@ -68,7 +88,7 @@ object GameScreenAnalyzer {
         lines.forEachIndexed { lineIndex, recognizedLine ->
             val originalLine = recognizedLine.text
             // OCR engines may render the multiplier suffix as a multiplication sign.
-            val line = originalLine.replace('×', 'x')
+            val line = normalizeDevanagariDigits(originalLine.replace('×', 'x'))
             val positive = positiveContext.findAll(originalLine).map { it.value.lowercase() }.distinct().toList()
             val negative = negativeContext.findAll(originalLine).map { it.value.lowercase() }.distinct().toList()
             // Some games render a label and its value on separate OCR lines. Use

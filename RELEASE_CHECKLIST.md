@@ -1,10 +1,10 @@
 # Release Checklist
 
 ## CI and code quality
-- [ ] Latest main-branch CI run completes successfully (unit tests, debug APK assembly and artifact upload).
-- [ ] Generate and check in the Gradle Wrapper through the new bootstrap workflow; verify a clean wrapper-based build.
-- [ ] Review dependency vulnerabilities and update policy.
-- [x] Implement Room instrumentation tests for CRUD, ordering, game-type filtering and persistence, plus Compose UI smoke/mode-switch tests (CI verification pending).
+- [ ] Latest main-branch CI run after PR #12 merge completes successfully (unit tests, debug and unsigned release APK assembly, artifact uploads).
+- [x] Generate and check in the Gradle Wrapper through the bootstrap workflow; wrapper verification and clean project build passed on `main`.
+- [ ] Review dependency vulnerabilities and update policy; GitHub Dependency Review is skipped for this private repository without Advanced Security.
+- [x] Room instrumentation tests for CRUD, ordering, game-type filtering and persistence, plus Compose UI smoke/mode-switch tests, passed on PR #12 head commit `543a925` in emulator workflow run #55.
 - [ ] Add Room migration tests when a future schema version introduces a migration.
 - [ ] Review error handling, lifecycle cleanup and large-history performance.
 
@@ -25,7 +25,8 @@
 - [ ] Verify permissions are minimal and justified.
 
 ## Distribution
-- [ ] Document known OCR limitations and require manual review of every candidate.
+- [x] Document OCR limitations and require manual review of every candidate. Bundled Latin and Devanagari models are included; recognition remains heuristic and unverified until the user reviews each candidate.
+- [x] CI built and uploaded an unsigned release APK on PR #12 head commit `543a925` (workflow run #54); artifact is not signed or store-ready.
 - [ ] Supply release signing configuration securely (owner action required).
 - [ ] Build and verify a signed release APK/AAB.
 - [ ] Complete store listing, privacy policy and Play Store compliance review.
