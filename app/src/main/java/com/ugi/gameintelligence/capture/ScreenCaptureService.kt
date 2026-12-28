@@ -49,6 +49,7 @@ class ScreenCaptureService : Service() {
     @Volatile private var lastSampleAt = 0L
     private var activeBitmap: Bitmap? = null
     private var activeRecognizer: OnDeviceTextRecognizer? = null
+    @Volatile private var lastRecognizedResult: com.ugi.gameintelligence.ocr.RecognizedScreenText? = null
 
     private val firstFrameTimeout = Runnable {
         if (!firstFrameReceived.get() && !stopped.get()) {
@@ -60,7 +61,7 @@ class ScreenCaptureService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            stopSession("Observation stopped by you.")
+            stopSession("Observation stopped by you.", preserveLastResult = true)
             return START_NOT_STICKY
         }
         createNotificationChannel()
@@ -114,7 +115,7 @@ class ScreenCaptureService : Service() {
         imageReader = reader
         val callback = object : MediaProjection.Callback() {
             override fun onStop() {
-                stopSession("Android screen sharing was stopped.")
+                stopSession("Android screen sharing was stopped.", preserveLastResult = true)
             }
         }
         projectionCallback = callback
@@ -191,7 +192,10 @@ class ScreenCaptureService : Service() {
                 onSuccess = { result ->
                     releaseActiveOcrResources()
                     processing.set(false)
-                    if (!stopped.get()) ScreenCaptureResultStore.publish(result, null)
+                    if (!stopped.get()) {
+                        lastRecognizedResult = result
+                        ScreenCaptureResultStore.publish(result, null)
+                    }
                 },
                 onFailure = { error ->
                     releaseActiveOcrResources()
@@ -228,19 +232,24 @@ class ScreenCaptureService : Service() {
         projection = null
     }
 
-    private fun stopSession(message: String) {
+    private fun stopSession(message: String, preserveLastResult: Boolean = false) {
         if (!stopped.compareAndSet(false, true)) return
         cleanupProjection()
-        releaseActiveOcrResources()
-        processing.set(false)
-        ScreenCaptureResultStore.publish(null, message)
+        // Do not recycle a bitmap or close ML Kit while its asynchronous task is
+        // still reading it. Its completion callback owns that cleanup.
+        if (!processing.get()) releaseActiveOcrResources()
+        ScreenCaptureResultStore.publish(
+            if (preserveLastResult) lastRecognizedResult else null,
+            if (preserveLastResult) null else message,
+            isStopped = true
+        )
         stopService(Intent(this, FloatingObserverService::class.java))
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
-        if (!stopped.get()) stopSession("Live screen observation ended.")
+        if (!stopped.get()) stopSession("Live screen observation ended.", preserveLastResult = true)
         super.onDestroy()
     }
 
