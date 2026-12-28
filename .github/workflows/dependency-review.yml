@@ -3,13 +3,21 @@ name: Dependency Review
 on:
   pull_request:
     branches: ["main"]
+    paths:
+      - "**/*.gradle"
+      - "**/*.gradle.kts"
+      - "gradle/libs.versions.toml"
+      - "gradle/wrapper/gradle-wrapper.properties"
+      - "**/gradle.lockfile"
+      - "gradle.lockfile"
 
 permissions:
   contents: read
 
 jobs:
   dependency-review:
-    # GitHub's dependency-review API is unavailable for private repositories without Advanced Security.
+    # Dependency review is relevant when dependency declarations or lockfiles change.
+    # GitHub Dependency Graph must be enabled for this repository for the action to run.
     if: ${{ github.event.repository.private == false }}
     name: Check dependency changes for known vulnerabilities
     runs-on: ubuntu-latest
